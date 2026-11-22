@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useAuthStore } from '@store/auth/store'
+import { useDraftMoveStore, useDraftMoveStoreBase } from '@store/draftMove/store'
 import { useListsStore } from '@store/lists/list/store'
 import type { GuestList } from '@store/lists/single/types'
 import { usePdfDownload } from '@hooks/usePdfDownload'
@@ -14,6 +15,7 @@ import { CHECKOUT_QUERY, editorPath, newListPath, RETURN_TO_QUERY, ROUTES } from
 import { classifyError, errorCopyKey } from '@helpers/error'
 import { clearLocalDraft, hasLocalDrafts, listLocalDrafts, type LocalDraft } from '@helpers/localDraft'
 import { reportError } from '@helpers/reportError'
+import { useDraftMoveNotice } from '@components/drafts/DraftMoveDialog'
 import { ErrorState } from '@components/ui/ErrorState'
 import { AccessBanner } from './AccessBanner'
 import { ListCard } from './ListCard'
@@ -41,8 +43,12 @@ export const DashboardClient: FC = () => {
   const [loadError, setLoadError] = useState<unknown>(null)
   /** The API knows no owner here: signed out and no guest cookie, so no server lists. */
   const [noOwner, setNoOwner] = useState(false)
-  /** This browser's drafts (`helpers/localDraft`); opening one signed in imports it to the account. */
+  /** This browser's drafts (`helpers/localDraft`): a guest's, or ones a signed-in user has not moved yet. */
   const [drafts, setDrafts] = useState<LocalDraft[]>([])
+  const draftMove = useDraftMoveStore.use.status()
+  // Drafts moved to the account or deleted (`DraftMoveDialog`): both lists are read again.
+  const draftsVersion = useDraftMoveStore.use.version()
+  const notifyMove = useDraftMoveNotice()
 
   const load = useCallback(
     () =>
@@ -56,13 +62,15 @@ export const DashboardClient: FC = () => {
 
   useEffect(() => {
     void load()
-  }, [load])
+  }, [load, draftsVersion])
 
   useEffect(() => {
     // localStorage exists only after hydration — the external system this effect reads.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setDrafts(listLocalDrafts())
-  }, [])
+  }, [draftsVersion])
+
+  const moveDrafts = async () => notifyMove(await useDraftMoveStoreBase.getState().moveAll())
 
   // Nothing of theirs in this browser and not signed in: the dashboard is the account's.
   const nothingHere = isGuest && noOwner && !drafts.length && !hasLocalDrafts()
@@ -204,6 +212,22 @@ export const DashboardClient: FC = () => {
               <Link href={`${ROUTES.signIn}?${RETURN_TO_QUERY}=${encodeURIComponent(ROUTES.dashboard)}`}>
                 <Button size='small'>{t('guestSignIn')}</Button>
               </Link>
+            }
+          />
+        </div>
+      )}
+      {/* Signed in with lists still only in this browser: put off on signing in, or the account was full. */}
+      {user && drafts.length > 0 && draftMove === 'settled' && (
+        <div className='mt-6'>
+          <Alert
+            type='warning'
+            showIcon
+            title={t('draftsLeftTitle', { count: drafts.length })}
+            description={t('draftsLeftText')}
+            action={
+              <Button size='small' type='primary' onClick={() => void moveDrafts()}>
+                {t('draftsLeftAdd')}
+              </Button>
             }
           />
         </div>

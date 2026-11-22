@@ -2,21 +2,22 @@
 
 import { type FC, useCallback, useDeferredValue, useEffect, useState } from 'react'
 import { CloseOutlined } from '@ant-design/icons'
-import { Button, Drawer, Spin } from 'antd'
+import { App, Button, Drawer, Spin } from 'antd'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { createListAPI, getListAPI } from '@api/lists/main'
 import { useAuthStore } from '@store/auth/store'
+import { useDraftMoveStore } from '@store/draftMove/store'
 import { useEditorUiStore } from '@store/editorUi/store'
 import { useListEditorStore, useListEditorStoreBase } from '@store/lists/single/store'
 import type { ListDocument } from '@store/lists/single/types'
 import { COMPACT_QUERY, useMediaQuery } from '@hooks/useMediaQuery'
 import { editorPath, newListPath, RETURN_TO_QUERY, ROUTES } from '@constants/routes'
-import { dedupe } from '@helpers/dedupe'
-import { classifyError } from '@helpers/error'
-import { clearLocalDraft, isDraftId, LEGACY_DRAFT_ID, listLocalDrafts, readLocalDraft } from '@helpers/localDraft'
+import { importDraft } from '@helpers/draftImport'
+import { classifyError, errorCopyKey } from '@helpers/error'
+import { isDraftId, LEGACY_DRAFT_ID, listLocalDrafts, readLocalDraft, readMovedDraft } from '@helpers/localDraft'
 import { ErrorState } from '@components/ui/ErrorState'
 import { CanvasZoomControl } from './canvas/CanvasZoomControl'
 import { EditorCanvas } from './canvas/EditorCanvas'
@@ -71,7 +72,7 @@ const EditorDialogs: FC = () => {
   )
 }
 
-type LoadState = { phase: 'loading' } | { phase: 'importing' } | { phase: 'ready' } | { phase: 'error'; error: unknown }
+type LoadState = { phase: 'loading' } | { phase: 'ready' } | { phase: 'error'; error: unknown }
 
 /** The guests panel takes most of the screen; the others leave the sheet in view above them. */
 const SHEET_SIZES = { kind: '62dvh', template: '70dvh', guests: '88dvh', layout: '62dvh', design: '70dvh', paper: '55dvh' } as const
@@ -87,15 +88,22 @@ const startStep = (doc: ListDocument) => (doc.content.guests.length > 0 ? 'guest
  *
  * - A server list needs a session (or this browser's guest key). Without either the user is
  *   sent to sign in and back.
- * - `draft-…` is a guest's local list. Once the user is signed in it is imported as a server
- *   list and the URL replaced — so signing in carries the work across.
+ * - `draft-…` is a guest's local list. Signed in, it waits for what the user chose for this
+ *   browser's drafts (`DraftMoveDialog`): moved — the URL follows it to the account's list;
+ *   deleted — back to the dashboard; kept here (put off, or the account full) — it opens from
+ *   this browser, with a banner offering to save it to the account.
  */
 export const EditorShell: FC<Props> = ({ listId }) => {
   const t = useTranslations('Editor')
   const tCommon = useTranslations('Common')
+  const tDrafts = useTranslations('DraftMove')
+  const tErrors = useTranslations('Errors')
+  const { message } = App.useApp()
   const router = useRouter()
   const user = useAuthStore.use.user()
   const isResolved = useAuthStore.use.isResolved()
+  const draftMove = useDraftMoveStore.use.status()
+  const [saving, setSaving] = useState(false)
   const loadDocument = useListEditorStore.use.loadDocument()
   const doc = useListEditorStore.use.doc()
   // The sheet draws the document at a lower priority than the controls: while a colour, a
@@ -132,6 +140,19 @@ export const EditorShell: FC<Props> = ({ listId }) => {
       // Private mode: the notice comes back on the next load, which is harmless.
     }
   }
+  /** A draft kept in this browser while signed in, saved to the account on request. */
+  const saveDraftToAccount = async () => {
+    if (!isDraftId(openListId)) return
+    setSaving(true)
+    try {
+      const outcome = await importDraft(openListId, createListAPI)
+      if (outcome.status === 'moved') router.replace(`${editorPath(outcome.listId)}${window.location.search}`)
+    } catch (error) {
+      void message.error({ content: tErrors(errorCopyKey(classifyError(error))), duration: 8 })
+    } finally {
+      setSaving(false)
+    }
+  }
   const compact = useMediaQuery(COMPACT_QUERY)
   const tTabs = useTranslations('Editor.tabs')
 
@@ -142,21 +163,21 @@ export const EditorShell: FC<Props> = ({ listId }) => {
       return router.replace(latest ? `${editorPath(latest.id)}${window.location.search}` : newListPath())
     }
     if (isDraftId(listId)) {
+      // Signed in: nothing opens until the user has chosen what becomes of this browser's drafts.
+      if (user && draftMove !== 'settled') return
       const draft = readLocalDraft(listId)
-      if (!draft) return router.replace(newListPath())
-      if (!user) {
-        loadDocument({ listId, doc: draft })
-        useEditorUiStore.getState().startAt(startStep(draft), listId)
-        return setState({ phase: 'ready' })
+      if (!draft) {
+        // Saved to an account from this browser: that list. `?checkout=1` (back from signing in
+        // to buy) follows it to its new address.
+        const moved = readMovedDraft(listId)
+        if (moved && user) return router.replace(`${editorPath(moved.listId)}${window.location.search}`)
+        if (moved) return router.replace(`${ROUTES.signIn}?${RETURN_TO_QUERY}=${encodeURIComponent(editorPath(moved.listId))}`)
+        // Deleted when the user chose so on signing in, or never here.
+        return router.replace(user ? ROUTES.dashboard : newListPath())
       }
-      setState({ phase: 'importing' })
-      const createdId = await dedupe(`import-draft:${listId}`, async () => {
-        const created = await createListAPI(draft)
-        clearLocalDraft(listId)
-        return created.id
-      })
-      // `?checkout=1` (back from signing in to buy) follows the draft to its new address.
-      return router.replace(`${editorPath(createdId)}${window.location.search}`)
+      loadDocument({ listId, doc: draft })
+      useEditorUiStore.getState().startAt(startStep(draft), listId)
+      return setState({ phase: 'ready' })
     }
 
     let list
@@ -172,7 +193,7 @@ export const EditorShell: FC<Props> = ({ listId }) => {
     loadDocument({ listId: list.id, doc: loaded, updatedAt: list.updatedAt })
     useEditorUiStore.getState().startAt(startStep(loaded), list.id)
     setState({ phase: 'ready' })
-  }, [listId, loadDocument, router, user])
+  }, [draftMove, listId, loadDocument, router, user])
 
   useEffect(() => {
     if (!isResolved) return
@@ -214,7 +235,7 @@ export const EditorShell: FC<Props> = ({ listId }) => {
   if (state.phase !== 'ready' || !doc) {
     return (
       <div className='grid min-h-dvh place-items-center bg-canvas'>
-        <Spin size='large' description={state.phase === 'importing' ? t('importing') : tCommon('loading')} />
+        <Spin size='large' description={draftMove === 'moving' && isDraftId(listId) ? t('importing') : tCommon('loading')} />
       </div>
     )
   }
@@ -229,6 +250,14 @@ export const EditorShell: FC<Props> = ({ listId }) => {
       <Autosave />
       <EditorTopBar zoom={zoom} fitZoom={fitZoom} pages={pages} onZoomChange={setZoom} onPreview={openPreview} />
       <EditorSteps />
+      {user && isDraftId(openListId) && (
+        <div className='flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-accent-soft px-3 py-1 text-center text-[11px] leading-snug sm:px-4 sm:py-1.5 sm:text-xs'>
+          <span>{tDrafts('localOnly')}</span>
+          <Button size='small' type='primary' loading={saving} onClick={() => void saveDraftToAccount()}>
+            {tDrafts('saveToAccount')}
+          </Button>
+        </div>
+      )}
       {!user && isDraftId(openListId) && !bannerHidden && (
         <div className='relative flex shrink-0 items-center justify-center gap-3 bg-accent-soft py-1 pr-9 pl-3 text-center text-[11px] leading-snug sm:py-1.5 sm:pr-10 sm:pl-4 sm:text-xs'>
           <span>{t('guestBanner')}</span>

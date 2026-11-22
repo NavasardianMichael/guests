@@ -9,6 +9,7 @@ import { useLocale } from 'next-intl'
 import { useAuthStoreBase } from '@store/auth/store'
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@constants/app'
 import { antdTheme } from '@styles/theme'
+import { DraftMoveDialog } from './drafts/DraftMoveDialog'
 import { LeaveGuard } from './LeaveGuard'
 import { PrintGuard } from './PrintGuard'
 
@@ -37,6 +38,7 @@ export const App: FC<PropsWithChildren> = ({ children }) => {
       <AntApp component={false}>
         <AuthBootstrap />
         {children}
+        <DraftMoveDialog />
         <LeaveGuard />
         <PrintGuard />
       </AntApp>

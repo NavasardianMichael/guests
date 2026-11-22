@@ -5,7 +5,11 @@ import {
   hasLocalDrafts,
   isDraftId,
   listLocalDrafts,
+  markDraftMoved,
+  pruneMovedDrafts,
   readLocalDraft,
+  readLocalDraftEntry,
+  readMovedDraft,
   startLocalDraft,
   writeLocalDraft,
 } from '@helpers/localDraft'
@@ -92,5 +96,32 @@ describe('local drafts', () => {
       throw new Error('QuotaExceededError')
     }
     expect(startLocalDraft(doc('a'))).toBeNull()
+  })
+})
+
+describe('moved drafts', () => {
+  it('removes the draft once moved, and remembers where it went', () => {
+    const id = startLocalDraft(doc('a'))!
+    const { savedAt } = readLocalDraftEntry(id)!
+    expect(markDraftMoved(id, 'list-1', savedAt)).toBe(true)
+    expect(readLocalDraft(id)).toBeNull()
+    expect(readMovedDraft(id)).toMatchObject({ listId: 'list-1', savedAt })
+  })
+
+  it('keeps a draft written again while it was being uploaded', () => {
+    const id = startLocalDraft(doc('a'))!
+    storage.setItem(`guests:draft:v2:${id}`, JSON.stringify({ doc: doc('newer'), savedAt: '2099-01-01T00:00:00.000Z', edited: true }))
+    expect(markDraftMoved(id, 'list-1', '2026-01-01T00:00:00.000Z')).toBe(false)
+    expect(readLocalDraft(id)?.title).toBe('newer')
+    expect(readMovedDraft(id)?.listId).toBe('list-1')
+  })
+
+  it('forgets the record after a month, not before', () => {
+    const id = startLocalDraft(doc('a'))!
+    markDraftMoved(id, 'list-1', readLocalDraftEntry(id)!.savedAt)
+    pruneMovedDrafts(Date.now() + 29 * 24 * 60 * 60 * 1000)
+    expect(readMovedDraft(id)?.listId).toBe('list-1')
+    pruneMovedDrafts(Date.now() + 31 * 24 * 60 * 60 * 1000)
+    expect(readMovedDraft(id)).toBeNull()
   })
 })

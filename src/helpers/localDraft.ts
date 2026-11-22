@@ -3,8 +3,8 @@ import { newId } from './listFactory'
 import { reportError } from './reportError'
 
 /**
- * A guest's lists, kept in this browser until they sign in — then the editor imports each one it
- * opens as a server list and clears it. Any number of drafts, one storage key each, so starting
+ * A guest's lists, kept in this browser until they sign in — then every one is saved to the
+ * account (`helpers/draftImport`) and removed here. Any number of drafts, one storage key each, so starting
  * another list never touches the others and two tabs on two drafts never overwrite each other.
  * A draft's id (`draft-…`) is its editor URL: `/editor/draft-…`. The dashboard lists them.
  *
@@ -131,5 +131,78 @@ export const clearLocalDraft = (id: string): void => {
     window.localStorage.removeItem(keyOf(id))
   } catch (error) {
     reportError(error, 'localDraft:clear')
+  }
+}
+
+/** One draft with the time it was saved — what an import compares to know it uploaded the latest. */
+export const readLocalDraftEntry = (id: string): LocalDraft | null => {
+  migrateLegacy()
+  try {
+    const draft = parse(window.localStorage.getItem(keyOf(id)))
+    return draft ? { ...draft, id } : null
+  } catch (error) {
+    reportError(error, 'localDraft:read')
+    return null
+  }
+}
+
+/**
+ * Where a draft went once it was saved to an account: the server list's id, and the `savedAt` of
+ * the draft that was uploaded. Kept after the draft is removed, so an old `/editor/draft-…` link
+ * (a sign-in's way back, the payment page's "back to the list", another tab) still finds the list.
+ */
+const MOVED_PREFIX = 'guests:draft-moved:v1:'
+/** A month: long past any link that could still point at the draft. */
+const MOVED_KEEP_MS = 30 * 24 * 60 * 60 * 1000
+
+export type MovedDraft = { listId: string; savedAt: string; at: string }
+
+const movedKeyOf = (id: string): string => `${MOVED_PREFIX}${id}`
+
+export const readMovedDraft = (id: string): MovedDraft | null => {
+  try {
+    const raw = window.localStorage.getItem(movedKeyOf(id))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<MovedDraft>
+    if (typeof parsed.listId !== 'string' || typeof parsed.savedAt !== 'string') return null
+    return { listId: parsed.listId, savedAt: parsed.savedAt, at: typeof parsed.at === 'string' ? parsed.at : new Date().toISOString() }
+  } catch (error) {
+    reportError(error, 'localDraft:moved')
+    return null
+  }
+}
+
+/**
+ * Records that the draft saved at `savedAt` is now the server list `listId`, then removes the
+ * draft — unless it was written again meanwhile (another tab still editing it as a guest): that
+ * newer copy stays, and the next import saves it too. A duplicate list is better than a lost edit.
+ * Returns whether the draft was removed.
+ */
+export const markDraftMoved = (id: string, listId: string, savedAt: string): boolean => {
+  try {
+    const moved: MovedDraft = { listId, savedAt, at: new Date().toISOString() }
+    window.localStorage.setItem(movedKeyOf(id), JSON.stringify(moved))
+  } catch (error) {
+    // Without the record an old link to the draft finds nothing; the list itself is safe.
+    reportError(error, 'localDraft:moved')
+  }
+  if (readLocalDraftEntry(id)?.savedAt !== savedAt) return false
+  clearLocalDraft(id)
+  return true
+}
+
+/** Forgets the records of drafts moved more than a month ago. */
+export const pruneMovedDrafts = (now = Date.now()): void => {
+  try {
+    const stale: string[] = []
+    for (let index = 0; index < window.localStorage.length; index++) {
+      const key = window.localStorage.key(index)
+      if (!key?.startsWith(MOVED_PREFIX)) continue
+      const moved = readMovedDraft(key.slice(MOVED_PREFIX.length))
+      if (!moved || now - Date.parse(moved.at) > MOVED_KEEP_MS) stale.push(key)
+    }
+    for (const key of stale) window.localStorage.removeItem(key)
+  } catch (error) {
+    reportError(error, 'localDraft:prune')
   }
 }

@@ -509,7 +509,10 @@
     "accessActiveTitle": "Full access until {date}",
     "accessActiveText": "{left, plural, one {# day left} other {# days left}}: every template, clean downloads. When it ends your lists stay here, and a new payment adds {days} days.",
     "accessEndedTitle": "Full access ended on {date}",
-    "accessEndedText": "Your lists are all still here: edit them and print in “{free}” for free, or open one and pay for another {days} days to download in any template."
+    "accessEndedText": "Your lists are all still here: edit them and print in “{free}” for free, or open one and pay for another {days} days to download in any template.",
+    "draftsLeftTitle": "{count, plural, one {# list is still only in this browser} other {# lists are still only in this browser}}",
+    "draftsLeftText": "They aren’t in your account and can’t be opened on other devices. Add them on top of your lists.",
+    "draftsLeftAdd": "Add to my account"
   },
   "Account": {
     "metaTitle": "Account",
@@ -1025,5 +1028,18 @@
     "accept": "Accept",
     "decline": "Decline",
     "settings": "Cookie settings"
+  },
+  "DraftMove": {
+    "title": "Lists made in this browser",
+    "text": "Before signing in, you made {count, plural, one {# list} other {# lists}} in this browser. Add {count, plural, one {it} other {them}} to your account? {count, plural, one {It goes} other {They go}} on top of the {existing, plural, one {# list} other {# lists}} already there, which stay as they are. Or delete {count, plural, one {it} other {them}} from this browser.",
+    "laterHint": "Close this window to decide later — the lists stay in this browser, and your lists page will offer this again.",
+    "add": "Add to my account",
+    "discard": "Delete them",
+    "discardTitle": "{count, plural, one {Delete the list made in this browser?} other {Delete the # lists made in this browser?}}",
+    "discardText": "They are not in your account and can’t be restored.",
+    "discarded": "Lists made in this browser deleted",
+    "moved": "{count, plural, one {# list from this browser was added to your account.} other {# lists from this browser were added to your account.}}",
+    "localOnly": "This list is kept only in this browser — it isn’t in your account yet.",
+    "saveToAccount": "Save to my account"
   }
 }
