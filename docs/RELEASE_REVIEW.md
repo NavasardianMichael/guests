@@ -92,7 +92,9 @@ the fixes below. Nothing is committed.
 **P2**
 - **Fixed:**
   - HSTS (nginx, manual re-paste), API `nosniff`, a basic CSP (`frame-ancestors`, `base-uri`,
-    `object-src`, `form-action`).
+    `object-src`, `form-action`). Later, for the bank's security review: `script-src` and
+    `frame-src` on the web (`src/constants/security.ts`), `default-src 'none'` on the API, no
+    `X-Powered-By`, nginx `server_tokens off` (manual re-paste).
   - Seed refuses a non-local database.
   - Two tabs: 409 `listChangedElsewhere` → "Changed elsewhere — Reload".
   - Bank return uses the unique index.

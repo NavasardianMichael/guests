@@ -109,6 +109,8 @@ small{color:#888}
 paymentsRouter.get('/mock/:id', (req: Request, res: Response) => {
   const payment = mockAvailable() ? readMockPayment(String(req.params.id)) : undefined
   if (!payment) return res.status(404).send('Not found')
+  // The API's policy allows nothing; this page has an inline stylesheet.
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
   res.type('html').send(mockPage(String(req.params.id), payment.amount))
 })
 

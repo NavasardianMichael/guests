@@ -57,6 +57,9 @@ here, say so in the PR: someone has to re-copy it.
   deploy's `ensure_chrome` must name that binary, and the API unit's `MemoryMax` covers it: same cgroup.
 - **One API process.** Rate limits and the PDF print queue are in-memory
   and per-process; `trust proxy` = 1 assumes exactly one hop.
+- **`server_tokens off` in every server block** (the bank's security review): no nginx version
+  in headers or error pages. The CSP itself is the apps' (`src/constants/security.ts`,
+  `server/src/app.ts`), not nginx's — never add one here too, two policies both apply.
 - **Ports 7010 / 9010 / 5010** sit beside bookie (7004/9004/5004), crossword
   (7007/9007/5007) and cv-builder (7009/9009/5009) on the same host. Changing one means editing every file listed in
   docs/DEPLOYMENT.md "Ports".

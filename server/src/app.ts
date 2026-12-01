@@ -3,6 +3,7 @@ import cors from 'cors'
 import express from 'express'
 import { config, isAiConfigured, isGoogleOAuthConfigured, isPaymentConfigured } from './config.js'
 import { fail, ok } from './lib/api-response.js'
+import { API_CONTENT_SECURITY_POLICY } from './lib/content-security.js'
 import { prisma } from './lib/prisma.js'
 import { optionalAuth } from './middleware/auth.js'
 import { requireSameOrigin } from './middleware/csrf.js'
@@ -24,9 +25,11 @@ export function createApp() {
   app.set('trust proxy', 1)
   app.disable('x-powered-by')
 
-  // Responses are JSON or a PDF attachment: no browser should sniff them into something else.
+  // Responses are JSON or a PDF attachment: no browser should sniff them into something else,
+  // load anything from them, or frame them. The dev-only mock bank page sets its own policy.
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('Content-Security-Policy', API_CONTENT_SECURITY_POLICY)
     next()
   })
 

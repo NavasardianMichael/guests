@@ -1,11 +1,15 @@
 import { withSentryConfig } from '@sentry/nextjs/config'
 import type { NextConfig } from 'next'
 import createNextIntlPlugin from 'next-intl/plugin'
+// Relative, not `@constants/…`: the config is loaded before the path aliases exist.
+import { contentSecurityPolicy } from './src/constants/security'
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts')
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // No `X-Powered-By: Next.js`: what the site runs on is nobody's business (the bank's review).
+  poweredByHeader: false,
   images: {
     formats: ['image/avif', 'image/webp'],
   },
@@ -31,11 +35,9 @@ const nextConfig: NextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-          // Only the directives that cannot break a flow. A script/connect allowlist would need
-          // 'unsafe-inline' (Next, antd and the GA consent defaults inline scripts without nonces,
-          // and nonces make every page dynamic), so it buys little against XSS for the risk of
-          // breaking GA, Sentry or the bank redirect. HSTS is set by nginx (deployment/).
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+          // What may run and be framed here, and why each source is there: src/constants/security.ts.
+          // HSTS is set by nginx (deployment/).
+          { key: 'Content-Security-Policy', value: contentSecurityPolicy(process.env.NODE_ENV !== 'production') },
         ],
       },
     ]
