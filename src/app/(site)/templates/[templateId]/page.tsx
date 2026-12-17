@@ -18,6 +18,7 @@ import { SheetFontsLink } from '@components/sheet/SheetFontsLink'
 import { KindSlider } from '@components/templates/KindSlider'
 import { TemplateCard } from '@components/templates/TemplateCard'
 import { TemplateShapePicker, TemplateShapeProvider, UseTemplateLink } from '@components/templates/TemplateShape'
+import { ArrowRightOutlined } from '@components/ui/icons'
 
 type Props = { params: Promise<{ templateId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }
 
@@ -49,6 +50,7 @@ export default async function TemplatePage({ params, searchParams }: Props) {
   const tNav = await getTranslations('Nav')
   const tShapes = await getTranslations('Shapes')
   const tCommon = await getTranslations('Common')
+  const tHome = await getTranslations('Home')
   const locale = await getLocale()
   const template = TEMPLATES[templateId]
   const name = t(`names.${templateId}`)
@@ -147,9 +149,15 @@ export default async function TemplatePage({ params, searchParams }: Props) {
       </div>
 
       <section className='mx-auto max-w-page px-4 pb-10 md:px-6' aria-labelledby='other-templates'>
-        <h2 id='other-templates' className='font-display text-xl font-extrabold text-ink sm:text-2xl'>
-          {t('otherTemplates')}
-        </h2>
+        {/* As the home page's blocks: the heading, and the whole gallery at its right end. */}
+        <div className='flex flex-wrap items-end justify-between gap-x-6 gap-y-3'>
+          <h2 id='other-templates' className='m-0 font-display text-xl font-extrabold text-ink sm:text-2xl'>
+            {t('otherTemplates')}
+          </h2>
+          <Link href={ROUTES.templates} className='inline-flex items-center gap-2 font-semibold text-ink no-underline hover:text-accent-strong'>
+            {tHome('templatesAll')} <ArrowRightOutlined />
+          </Link>
+        </div>
         <div className='mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-4'>
           {others.map((other) => (
             <TemplateCard key={other.id} template={other} />
