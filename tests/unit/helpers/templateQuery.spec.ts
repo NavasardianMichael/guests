@@ -17,6 +17,11 @@ describe('viewFromQuery', () => {
     expect(viewFromQuery({ kind: 'nope', arrangement: 'spiral' })).toEqual({ kind: 'seating', arrangement: 'rows' })
   })
 
+  it('falls back to the arrangement the page asks for', () => {
+    expect(viewFromQuery({ kind: 'plan' }, 'around')).toEqual({ kind: 'plan', arrangement: 'around' })
+    expect(viewFromQuery({ kind: 'plan', arrangement: 'rows' }, 'around')).toEqual({ kind: 'plan', arrangement: 'rows' })
+  })
+
   it('reads a repeated query the way a URL parser hands the page its first value', () => {
     expect(viewFromQuery({ kind: ['plan', 'cards'], arrangement: ['around', 'rows'] })).toEqual({
       kind: 'plan',
@@ -26,14 +31,15 @@ describe('viewFromQuery', () => {
 })
 
 describe('templatePath', () => {
-  it('opens the template on the kind it was picked from, and keeps a hall arrangement', () => {
+  it('opens the template on the kind it was picked from, and keeps a hall arrangement other than its own (around)', () => {
     expect(templatePath('ivory')).toBe('/templates/ivory')
     expect(templatePath('ivory', { kind: 'seating' })).toBe('/templates/ivory')
     expect(templatePath('pomegranate', { kind: 'list' })).toBe('/templates/pomegranate?kind=list')
     expect(templatePath('velvet', { kind: 'cards' })).toBe('/templates/velvet?kind=cards')
     expect(templatePath('carpet', { kind: 'plan' })).toBe('/templates/carpet?kind=plan')
-    expect(templatePath('emerald', { kind: 'plan', arrangement: 'around' })).toBe('/templates/emerald?kind=plan&arrangement=around')
-    expect(templatePath('emerald', { kind: 'plan', arrangement: 'rows' })).toBe('/templates/emerald?kind=plan')
+    expect(templatePath('emerald', { kind: 'plan', arrangement: 'around' })).toBe('/templates/emerald?kind=plan')
+    expect(templatePath('emerald', { kind: 'plan', arrangement: 'rows' })).toBe('/templates/emerald?kind=plan&arrangement=rows')
+    expect(templatePath('emerald', { kind: 'plan', arrangement: 'horseshoe' })).toBe('/templates/emerald?kind=plan&arrangement=horseshoe')
   })
 })
 

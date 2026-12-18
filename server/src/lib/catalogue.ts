@@ -70,7 +70,7 @@ export const TABLE_SHAPES = ['round', 'rect'] as const
 
 export const VENUE_KINDS = ['stage', 'dancefloor', 'entrance'] as const
 
-export const PLAN_ARRANGEMENTS = ['rows', 'around', 'sides', 'banquet'] as const
+export const PLAN_ARRANGEMENTS = ['rows', 'around', 'sides', 'banquet', 'staggered', 'horseshoe', 'perimeter', 'head'] as const
 
 export const SHEET_SHAPES = ['rectangle', 'rounded', 'ticket', 'arch', 'pointed', 'oval', 'circle', 'hexagon', 'octagon', 'wavy', 'scalloped'] as const
 

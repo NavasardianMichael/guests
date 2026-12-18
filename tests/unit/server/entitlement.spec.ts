@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FREE_TEMPLATE_IDS } from '../../../server/src/lib/catalogue'
-import { accessWindow, printTerms } from '../../../server/src/services/entitlement'
+import { accessWindow, printedDesign, printTerms } from '../../../server/src/services/entitlement'
 import { isUnusedSince, RETENTION_DAYS, retentionCutoff } from '../../../server/src/services/retention'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -9,13 +9,23 @@ const paid = (id: string, day: number) => ({ id, paidAt: new Date(T0 + day * DAY
 
 describe('printTerms', () => {
   it('prints everything clean while a pass runs', () => {
-    expect(printTerms({ templateId: 'ivory', active: true })).toEqual({ allowed: true, watermark: false })
-    expect(printTerms({ templateId: FREE_TEMPLATE_IDS[0], active: true })).toEqual({ allowed: true, watermark: false })
+    expect(printTerms({ templateId: 'ivory', active: true })).toEqual({ allowed: true, watermark: false, shaped: true })
+    expect(printTerms({ templateId: FREE_TEMPLATE_IDS[0], active: true })).toEqual({ allowed: true, watermark: false, shaped: true })
   })
 
-  it('without one, prints only the free template, with the "made with" line', () => {
-    expect(printTerms({ templateId: FREE_TEMPLATE_IDS[0], active: false })).toEqual({ allowed: true, watermark: true })
-    expect(printTerms({ templateId: 'ivory', active: false })).toEqual({ allowed: false, watermark: true })
+  it('without one, prints only the free template, with the "made with" line, as a rectangle', () => {
+    expect(printTerms({ templateId: FREE_TEMPLATE_IDS[0], active: false })).toEqual({ allowed: true, watermark: true, shaped: false })
+    expect(printTerms({ templateId: 'ivory', active: false })).toEqual({ allowed: false, watermark: true, shaped: false })
+  })
+})
+
+describe('printedDesign', () => {
+  it('prints the shape under a pass, and a rectangle without one', () => {
+    const oval = { templateId: FREE_TEMPLATE_IDS[0], shape: 'oval' }
+    expect(printedDesign(oval, { shaped: true })).toBe(oval)
+    expect(printedDesign(oval, { shaped: false })).toEqual({ ...oval, shape: 'rectangle' })
+    const rectangle = { ...oval, shape: 'rectangle' }
+    expect(printedDesign(rectangle, { shaped: false })).toBe(rectangle)
   })
 })
 

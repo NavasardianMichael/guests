@@ -40,7 +40,12 @@ const perimeter = (rx: number, ry: number): number => Math.PI * (3 * (rx + ry) -
  * - `around`: the dance floor in the middle, the tables round it on one ring — or more, when
  *   one round the room cannot seat them all;
  * - `sides`: the dance floor in the middle, the tables in columns down both sides of it;
- * - `banquet`: the dance floor under the stage, the (long) tables in rows below it.
+ * - `banquet`: the dance floor under the stage, the (long) tables in rows below it;
+ * - `staggered`: as `banquet`, every other row one table fewer, set in the gaps of the row above;
+ * - `horseshoe`: the dance floor in the middle, the tables in a U round it, open towards the stage;
+ * - `perimeter`: the dance floor in the middle, the tables on all four sides of it (a hollow square);
+ * - `head`: the first table (the couple's) alone under the stage, the others down both sides of
+ *   the dance floor below it.
  *
  * Everything goes on the first page. Whatever does not fit there — a block across the room's
  * edge or the shape's outline, or two blocks on top of each other — sets `overflow`, which
@@ -64,6 +69,8 @@ export const arrangeHall = (
   const seats = items.filter((item) => !anchors.has(item))
   /** A block centred on a point. */
   const centreOn = (item: HallItem, x: number, y: number) => placed.set(item.id, { x: x - item.w / 2, y: y - item.h / 2 })
+  /** Set when a preset could not fit its own pattern, even where the blocks happen not to cross anything. */
+  let squeezed = false
 
   if (stage) placed.set(stage.id, { x: cx - stage.w / 2, y: top })
   if (entrance) placed.set(entrance.id, { x: cx - entrance.w / 2, y: bottom - entrance.h })
@@ -73,6 +80,32 @@ export const arrangeHall = (
   // Every table gets the room of the largest, so rows and rings line up.
   const cellW = Math.max(0, ...seats.map((item) => item.w))
   const cellH = Math.max(0, ...seats.map((item) => item.h))
+
+  /** The dance floor in the middle of a band, `group` in columns down both sides of it. */
+  const besideFloor = (group: HallItem[], bandTop: number, bandH: number): void => {
+    const floorW = floor?.w ?? 0
+    if (floor) centreOn(floor, cx, bandTop + bandH / 2)
+    const aisle = floor ? floorW / 2 + gap : gap
+    const rows = Math.max(1, Math.floor((bandH + gap) / (cellH + gap)))
+    const leftCount = Math.ceil(group.length / 2)
+    const sides: [HallItem[], 1 | -1][] = [
+      [group.slice(0, leftCount), -1],
+      [group.slice(leftCount), 1],
+    ]
+    for (const [half, side] of sides) {
+      if (!half.length) continue
+      const columns = Math.ceil(half.length / rows)
+      const used = Math.ceil(half.length / columns)
+      const y0 = bandTop + (bandH - (used * cellH + (used - 1) * gap)) / 2
+      // Down the column by the dance floor first, then the next one out.
+      half.forEach((item, n) => {
+        const column = Math.floor(n / used)
+        const row = n % used
+        const middle = cx + side * (aisle + cellW / 2 + column * (cellW + gap))
+        centreOn(item, middle, y0 + row * (cellH + gap) + cellH / 2)
+      })
+    }
+  }
 
   if (arrangement === 'around') {
     const cy = innerTop + innerH / 2
@@ -112,26 +145,80 @@ export const arrangeHall = (
       left -= count
     })
   } else if (arrangement === 'sides') {
+    besideFloor(seats, innerTop, innerH)
+  } else if (arrangement === 'head') {
+    // The couple's table alone under the stage, facing the hall; the guests' tables either side of the floor below it.
+    const [head, ...rest] = seats
+    let bandTop = innerTop
+    if (head) {
+      placed.set(head.id, { x: cx - head.w / 2, y: innerTop })
+      bandTop = innerTop + head.h + gap
+    }
+    besideFloor(rest, bandTop, Math.max(0, innerBottom - bandTop))
+  } else if (arrangement === 'horseshoe' || arrangement === 'perimeter') {
+    const cy = innerTop + innerH / 2
+    if (floor) centreOn(floor, cx, cy)
     const floorW = floor?.w ?? 0
-    if (floor) centreOn(floor, cx, innerTop + innerH / 2)
-    const aisle = floor ? floorW / 2 + gap : gap
-    const rows = Math.max(1, Math.floor((innerH + gap) / (cellH + gap)))
-    const leftCount = Math.ceil(seats.length / 2)
-    const sides: [HallItem[], 1 | -1][] = [
-      [seats.slice(0, leftCount), -1],
-      [seats.slice(leftCount), 1],
-    ]
-    for (const [group, side] of sides) {
-      if (!group.length) continue
-      const columns = Math.ceil(group.length / rows)
-      const used = Math.ceil(group.length / columns)
-      const y0 = innerTop + (innerH - (used * cellH + (used - 1) * gap)) / 2
-      // Down the column by the dance floor first, then the next one out.
-      group.forEach((item, n) => {
-        const column = Math.floor(n / used)
-        const row = n % used
-        const middle = cx + side * (aisle + cellW / 2 + column * (cellW + gap))
-        centreOn(item, middle, y0 + row * (cellH + gap) + cellH / 2)
+    const floorH = floor?.h ?? 0
+    const stepX = cellW + gap
+    const stepY = cellH + gap
+    const open = arrangement === 'horseshoe'
+    // Table centres on a rectangle round the floor, from hugging it to along the walls. The
+    // horseshoe leaves the side towards the stage open and runs its two arms up to the top.
+    const inner = { x: floorW / 2 + gap + cellW / 2, y: floorH / 2 + gap + cellH / 2 }
+    const outer = { x: Math.max(inner.x, room.w / 2 - cellW / 2), y: Math.max(inner.y, innerH / 2 - cellH / 2) }
+    /** The places on each side, rows left to right and columns top to bottom; columns stop short of the corners. */
+    const slotsAt = (halfX: number, halfY: number): { top: Spot[]; bottom: Spot[]; left: Spot[]; right: Spot[] } => {
+      const across = Math.max(1, Math.floor((2 * halfX) / stepX) + 1)
+      const row = (y: number): Spot[] =>
+        Array.from({ length: across }, (_, k) => ({ x: across === 1 ? cx : cx - halfX + (2 * halfX * k) / (across - 1), y }))
+      const yTop = open ? innerTop + cellH / 2 : cy - halfY
+      const yBottom = cy + halfY
+      // Down a side, between the corners (or from the top, for the horseshoe's open arms).
+      const column = (x: number): Spot[] => {
+        const spots: Spot[] = []
+        const last = open ? yTop - 0.01 : yTop + stepY - 0.01
+        for (let y = yBottom - stepY; y >= last; y -= stepY) spots.push({ x, y })
+        return spots.reverse()
+      }
+      return { top: open ? [] : row(yTop), bottom: row(yBottom), left: column(cx - halfX), right: column(cx + halfX) }
+    }
+    /** `count` of `list`, spread evenly from end to end (one: the middle). */
+    const spread = (list: Spot[], count: number): Spot[] => {
+      if (count <= 0) return []
+      if (count >= list.length) return list
+      if (count === 1) return [list[Math.floor((list.length - 1) / 2)]]
+      return Array.from({ length: count }, (_, k) => list[Math.round((k * (list.length - 1)) / (count - 1))])
+    }
+    if (seats.length) {
+      const total = (sides: ReturnType<typeof slotsAt>) => sides.top.length + sides.bottom.length + sides.left.length + sides.right.length
+      // As close to the floor as seats them all — with room down the sides too, once there are
+      // enough tables for the shape to read as a U or a square and not two rows.
+      let sides = slotsAt(inner.x, inner.y)
+      for (let t = 0; t <= 1.0001; t += 0.05) {
+        sides = slotsAt(inner.x + (outer.x - inner.x) * t, inner.y + (outer.y - inner.y) * t)
+        if (total(sides) >= seats.length && (sides.left.length > 0 || seats.length < 4)) break
+      }
+      const n = seats.length
+      const rows = open ? 1 : 2
+      const column = sides.left.length
+      // Each side's share by the places it has: the two columns alike, the rest across the row(s).
+      let down = Math.min(column, Math.round((n * column) / Math.max(1, total(sides))))
+      if (n >= 4 && column > 0) down = Math.max(1, down)
+      while (down < column && n - 2 * down > rows * sides.bottom.length) down += 1
+      down = Math.min(down, Math.floor(n / 2))
+      const across = n - 2 * down
+      const bottomCount = open ? across : Math.floor(across / 2)
+      const spots = [
+        ...spread(sides.top, across - bottomCount),
+        ...spread(sides.right, down),
+        ...spread(sides.bottom, bottomCount),
+        ...spread(sides.left, down),
+      ]
+      // A hall too small for them all doubles up, which `overflow` reports (smaller letters).
+      seats.forEach((item, k) => {
+        const spot = spots[k] ?? sides.bottom[k % sides.bottom.length]
+        centreOn(item, spot.x, spot.y)
       })
     }
   } else {
@@ -143,19 +230,50 @@ export const arrangeHall = (
     if (seats.length) {
       const bandH = Math.max(0, innerBottom - tablesTop)
       const most = Math.max(1, Math.floor((room.w + gap) / (cellW + gap)))
-      const rows = Math.ceil(seats.length / most)
-      const columns = Math.ceil(seats.length / rows)
-      const gridW = columns * cellW + (columns - 1) * gap
-      const gridH = rows * cellH + (rows - 1) * gap
-      const x0 = cx - gridW / 2
-      const y0 = tablesTop + Math.max(0, (bandH - gridH) / 2)
-      seats.forEach((item, n) => {
-        const row = Math.floor(n / columns)
-        // The last row, when shorter, centred under the others.
-        const inRow = row === rows - 1 ? seats.length - row * columns : columns
-        const rowX = x0 + ((columns - inRow) * (cellW + gap)) / 2
-        centreOn(item, rowX + (n % columns) * (cellW + gap) + cellW / 2, y0 + row * (cellH + gap) + cellH / 2)
-      })
+      // Staggered rows alternate one table fewer, set in the gaps of the row above (a chessboard:
+      // every table sees the stage between two in front of it).
+      if (arrangement === 'staggered') {
+        /** Row sizes, top to bottom, `n` to a full row. */
+        const fill = (n: number): number[] => {
+          const out: number[] = []
+          for (let total = 0; total < seats.length; ) {
+            const size = Math.min(out.length % 2 ? Math.max(1, n - 1) : n, seats.length - total)
+            out.push(size)
+            total += size
+          }
+          return out
+        }
+        const fitsBand = (rows: number) => rows * cellH + (rows - 1) * gap <= bandH + 0.01
+        let n = Math.min(most, 2)
+        while (n < most && !fitsBand(fill(n).length)) n += 1
+        const sizes = fill(n)
+        if (!fitsBand(sizes.length)) squeezed = true
+        const full = sizes.map((_, row) => (row % 2 ? Math.max(1, n - 1) : n))
+        const stepX = cellW + gap
+        const gridH = sizes.length * cellH + (sizes.length - 1) * gap
+        const y0 = tablesTop + Math.max(0, (bandH - gridH) / 2)
+        let index = 0
+        sizes.forEach((size, row) => {
+          // A short last row sits in the middle of the places its row has.
+          const first = Math.floor((full[row] - size) / 2)
+          const x0 = cx - ((full[row] - 1) * stepX) / 2
+          for (let k = 0; k < size; k += 1) centreOn(seats[index++], x0 + (first + k) * stepX, y0 + row * (cellH + gap) + cellH / 2)
+        })
+      } else {
+        const rows = Math.ceil(seats.length / most)
+        const columns = Math.ceil(seats.length / rows)
+        const gridW = columns * cellW + (columns - 1) * gap
+        const gridH = rows * cellH + (rows - 1) * gap
+        const x0 = cx - gridW / 2
+        const y0 = tablesTop + Math.max(0, (bandH - gridH) / 2)
+        seats.forEach((item, n) => {
+          const row = Math.floor(n / columns)
+          // The last row, when shorter, centred under the others.
+          const inRow = row === rows - 1 ? seats.length - row * columns : columns
+          const rowX = x0 + ((columns - inRow) * (cellW + gap)) / 2
+          centreOn(item, rowX + (n % columns) * (cellW + gap) + cellW / 2, y0 + row * (cellH + gap) + cellH / 2)
+        })
+      }
     }
   }
 
@@ -172,5 +290,5 @@ export const arrangeHall = (
   const crossing = boxes.some((a, i) =>
     boxes.slice(i + 1).some((b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01)
   )
-  return { placed, overflow: outside || crossing }
+  return { placed, overflow: outside || crossing || squeezed }
 }

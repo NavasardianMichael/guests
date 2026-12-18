@@ -14,16 +14,17 @@ import {
 import { CaretRightOutlined, LeftOutlined, PauseOutlined, RightOutlined } from '@ant-design/icons'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { type PlanArrangement, PRINT_KINDS, type PrintKind } from '@store/lists/single/types'
+import { PRINT_KINDS } from '@store/lists/single/types'
 import { useSampleTexts } from '@hooks/useSampleTexts'
 import { newListPath } from '@constants/routes'
 import type { TemplateId } from '@constants/templates'
 import { cn } from '@helpers/cn'
 import { previewDocument } from '@helpers/listFactory'
+import { useTemplateKind } from './TemplateKind'
 import { ShapedSheetPreview, useTemplateShape } from './TemplateShape'
 
-/** How long one result stays before the next swipes in. */
-const SLIDE_MS = 3000
+/** How long one result stays before the next swipes in: long enough to take a sheet in. */
+const SLIDE_MS = 4500
 /** A full swipe, one sheet out and the next in; a shorter way left (after a drag) takes less. */
 const SWIPE_MS = 650
 const SWIPE_MIN_MS = 220
@@ -111,7 +112,7 @@ type Drag = {
   frame: number
 }
 
-type Props = { templateId: TemplateId; kind?: PrintKind; arrangement?: PlanArrangement }
+type Props = { templateId: TemplateId }
 
 /**
  * The four things one template prints — seating board, guest list, hall plan, place cards —
@@ -120,13 +121,14 @@ type Props = { templateId: TemplateId; kind?: PrintKind; arrangement?: PlanArran
  * pointer is on it, while it is dragged, off screen, or in a background tab, and resumes where it
  * stopped; the pause button, or keyboard focus coming in, stops it until play is pressed (WCAG
  * 2.2.2), and reduced motion stops it for good. A click on the sheet opens the editor on the result showing
- * at that moment.
+ * at that moment, and the sheet fades a little under the pointer to say so. The kind showing is
+ * the page's (`TemplateKindProvider`): the kind picker beside it moves it too.
  *
  * The sheets share one grid cell, so the stage is as tall as the tallest and never animates its
  * height; every move is transform + opacity on the Web Animations API, started from wherever the
  * sheet is, so an interrupted swipe carries on instead of jumping.
  */
-export const KindSlider: FC<Props> = ({ templateId, kind: initialKind = 'seating', arrangement = 'rows' }) => {
+export const KindSlider: FC<Props> = ({ templateId }) => {
   const t = useTranslations('Templates.slider')
   const tTemplates = useTranslations('Templates')
   const tKinds = useTranslations('Editor.layout.kinds')
@@ -136,23 +138,19 @@ export const KindSlider: FC<Props> = ({ templateId, kind: initialKind = 'seating
   const hidden = useSyncExternalStore(subscribeHidden, () => document.hidden, () => false)
   const shape = useTemplateShape()
   const count = PRINT_KINDS.length
-  const [index, setIndex] = useState(() => Math.max(0, PRINT_KINDS.indexOf(initialKind)))
+  const { kind, arrangement, side: direction, show, stopped, setStopped } = useTemplateKind()
+  const index = Math.max(0, PRINT_KINDS.indexOf(kind))
   const [hover, setHover] = useState(false)
-  /** Stopped by the pause button or keyboard focus, until the visitor starts it again. */
-  const [stopped, setStopped] = useState(false)
   const [holding, setHolding] = useState(false)
   const [onScreen, setOnScreen] = useState(true)
   const sectionRef = useRef<HTMLElement>(null)
   const slideRefs = useRef<(HTMLDivElement | null)[]>([])
   /** The slide the stage last came to rest on; the layout effect swipes from it to `index`. */
   const shown = useRef(index)
-  /** 1: the next sheet comes in from the right. -1: from the left. */
-  const direction = useRef<1 | -1>(1)
   /** Bumped by every new move, so a finished older one does not tidy up after the newer. */
   const motion = useRef(0)
   const drag = useRef<Drag | null>(null)
   const swiped = useRef(false)
-  const kind = PRINT_KINDS[index]
   const docs = useMemo(
     () => PRINT_KINDS.map((value) => previewDocument(texts, templateId, value, value === 'plan' ? arrangement : 'rows')),
     [arrangement, templateId, texts]
@@ -205,12 +203,9 @@ export const KindSlider: FC<Props> = ({ templateId, kind: initialKind = 'seating
   const go = useCallback(
     (next: number, side?: 1 | -1): void => {
       const target = ((next % count) + count) % count
-      if (target === index) return
-      const forward = (target - index + count) % count
-      direction.current = side ?? (forward <= count - forward ? 1 : -1)
-      setIndex(target)
+      if (target !== index) show(PRINT_KINDS[target], side)
     },
-    [count, index]
+    [count, index, show]
   )
 
   // The swipe itself, before the browser paints the new classes: the leaving sheet is held
@@ -223,7 +218,7 @@ export const KindSlider: FC<Props> = ({ templateId, kind: initialKind = 'seating
     const incoming = slideRefs.current[index]
     if (!outgoing || !incoming) return
     const step = stepPx()
-    const side = direction.current
+    const side = direction
     const moves: Move[] = [
       { node: outgoing, from: isMoving(outgoing) ? offsetOf(outgoing, step) : 0, to: -side },
       { node: incoming, from: isMoving(incoming) ? offsetOf(incoming, step) : side, to: 0 },
@@ -235,7 +230,7 @@ export const KindSlider: FC<Props> = ({ templateId, kind: initialKind = 'seating
       moves.push({ node, from: at, to: at < 0 ? -1 : 1 })
     }
     play(moves, step)
-    // `play` and `stepPx` only read refs.
+    // `play` and `stepPx` only read refs; `direction` comes with the new index.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index])
 
@@ -357,8 +352,27 @@ export const KindSlider: FC<Props> = ({ templateId, kind: initialKind = 'seating
       }}
     >
       <div className='relative'>
+        {/* The sheet is inert, so this layer takes the click (opening the editor on the result
+            showing now) and the drag. Vertical moves stay the page's scroll. Before the sheets,
+            so they can fade under it (`peer`): what the pointer is on can be clicked. */}
+        <Link
+          href={newListPath({ template: templateId, kind, shape, arrangement })}
+          aria-label={`${tTemplates('useThis')}: ${tKinds(kind)}`}
+          draggable={false}
+          className={cn('peer absolute inset-0 z-10 touch-pan-y select-none', holding ? 'cursor-grabbing' : 'cursor-pointer')}
+          onDragStart={(event) => event.preventDefault()}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={(event) => endDrag(event, false)}
+          onPointerCancel={(event) => endDrag(event, true)}
+          onClick={(event) => {
+            if (!swiped.current) return
+            event.preventDefault()
+            swiped.current = false
+          }}
+        />
         {/* Clipped only sideways, a few px outside the sheet, so the shadows below still show. */}
-        <div className='-mx-3 grid overflow-x-clip px-3'>
+        <div className='-mx-3 grid overflow-x-clip px-3 transition-opacity duration-300 peer-hover:opacity-80'>
           {PRINT_KINDS.map((value, slide) => {
             const active = slide === index
             return (
@@ -377,24 +391,6 @@ export const KindSlider: FC<Props> = ({ templateId, kind: initialKind = 'seating
             )
           })}
         </div>
-        {/* The sheet is inert, so this layer takes the click (opening the editor on the result
-            showing now) and the drag. Vertical moves stay the page's scroll. */}
-        <Link
-          href={newListPath({ template: templateId, kind, shape })}
-          aria-label={`${tTemplates('useThis')}: ${tKinds(kind)}`}
-          draggable={false}
-          className={cn('absolute inset-0 z-10 touch-pan-y select-none', holding ? 'cursor-grabbing' : 'cursor-pointer')}
-          onDragStart={(event) => event.preventDefault()}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={(event) => endDrag(event, false)}
-          onPointerCancel={(event) => endDrag(event, true)}
-          onClick={(event) => {
-            if (!swiped.current) return
-            event.preventDefault()
-            swiped.current = false
-          }}
-        />
         <button type='button' aria-label={t('previous')} onClick={() => go(index - 1, -1)} className={cn(arrowClass, 'left-3')}>
           <LeftOutlined />
         </button>

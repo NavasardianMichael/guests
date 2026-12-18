@@ -9,6 +9,7 @@ import { readRequestInfo } from '../lib/request-info.js'
 import type { ListOwner } from '../middleware/auth.js'
 import { asyncHandler } from '../middleware/error.js'
 import { recordDownload } from '../services/downloads.js'
+import { printedDesign } from '../services/entitlement.js'
 import { coerceContent, coerceDesign, coerceTitle, DEFAULT_LIST_TITLE } from '../services/listDocument.js'
 import { printTermsFor } from '../services/payments.js'
 
@@ -53,7 +54,7 @@ pdfRouter.post(
       {
         title: coerceTitle(req.body?.title, DEFAULT_LIST_TITLE),
         content: coerceContent(req.body?.content),
-        design,
+        design: printedDesign(design, terms),
         watermark: terms.watermark,
         watermarkText: WATERMARK_TEXT,
       },

@@ -19,7 +19,7 @@ import type {
   VenueKind,
 } from '@store/lists/single/types'
 import { PAPER_SIZES } from '@constants/paper'
-import { type TemplateId, TEMPLATES } from '@constants/templates'
+import { FREE_TEMPLATE_ID, type TemplateId, TEMPLATES } from '@constants/templates'
 
 /** A list without a name. Twin: `DEFAULT_LIST_TITLE` in `server/src/services/listDocument.ts`. */
 export const DEFAULT_LIST_TITLE = 'Հյուրերի ցուցակ'
@@ -123,11 +123,23 @@ export const designInTemplate = (design: ListDesign, templateId: TemplateId): Li
   }
 }
 
+/** The design as a free download prints it: in the free template, on a rectangular sheet (the server's `printedDesign`). */
+export const freePrintDesign = (design: ListDesign): ListDesign => ({ ...designInTemplate(design, FREE_TEMPLATE_ID), shape: 'rectangle' })
+
 /** A hall plan nobody has arranged: set out in rows, nothing placed or sized by hand. */
 export const emptyPlan = (arrangement: PlanArrangement = 'rows'): Plan => ({ arrangement, positions: {}, sizes: {} })
 
-/** The table shape a preset calls for: round round the dance floor, long in banquet rows; the others keep each table's own. */
-export const ARRANGEMENT_SHAPE: Partial<Record<PlanArrangement, TableShape>> = { around: 'round', banquet: 'rect' }
+/**
+ * The table shape a preset calls for: round round the dance floor and in staggered rows, long in
+ * banquet rows and round a horseshoe; the others keep each table's own. At the head, the couple's
+ * table (the first) is long (`arrange`).
+ */
+export const ARRANGEMENT_SHAPE: Partial<Record<PlanArrangement, TableShape>> = {
+  around: 'round',
+  banquet: 'rect',
+  staggered: 'round',
+  horseshoe: 'rect',
+}
 
 /** In place (an immer draft, or a copy): the hall set out by `arrangement`, nothing placed by hand, the tables in its shape. */
 export const arrange = (doc: ListDocument, arrangement: PlanArrangement): void => {
@@ -135,6 +147,7 @@ export const arrange = (doc: ListDocument, arrangement: PlanArrangement): void =
   doc.design.plan.positions = {}
   const shape = ARRANGEMENT_SHAPE[arrangement]
   if (shape) for (const table of doc.content.tables) table.shape = shape
+  if (arrangement === 'head' && doc.content.tables[0]) doc.content.tables[0].shape = 'rect'
 }
 
 /** `doc` as `arrange` would leave it; `doc` itself is left alone. */
@@ -243,9 +256,13 @@ export const withPlanFields = (doc: ListDocument): ListDocument => {
 export const newListDocument = (
   templateId: TemplateId,
   kind: PrintKind,
-  options: { title: string; texts: SampleTexts; shape?: SheetShape }
-): ListDocument => ({
-  title: options.title.trim() || DEFAULT_LIST_TITLE,
-  content: sampleContent(options.texts, kind === 'cards' ? 2 : undefined),
-  design: templateDesign(templateId, kind, options.shape),
-})
+  options: { title: string; texts: SampleTexts; shape?: SheetShape; arrangement?: PlanArrangement }
+): ListDocument => {
+  const doc: ListDocument = {
+    title: options.title.trim() || DEFAULT_LIST_TITLE,
+    content: sampleContent(options.texts, kind === 'cards' ? 2 : undefined),
+    design: templateDesign(templateId, kind, options.shape),
+  }
+  if (kind === 'plan' && options.arrangement) arrange(doc, options.arrangement)
+  return doc
+}

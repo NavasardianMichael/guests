@@ -8,7 +8,7 @@ import { useTranslations } from 'next-intl'
 import { createListAPI } from '@api/lists/main'
 import { useAuthStore } from '@store/auth/store'
 import { useEditorUiStore } from '@store/editorUi/store'
-import type { ListDocument, PrintKind, SheetShape } from '@store/lists/single/types'
+import type { ListDocument, PlanArrangement, PrintKind, SheetShape } from '@store/lists/single/types'
 import { useSampleTexts } from '@hooks/useSampleTexts'
 import { editorPath, newListFromExamplePath, newListPath, RETURN_TO_QUERY, ROUTES } from '@constants/routes'
 import type { TemplateId } from '@constants/templates'
@@ -23,6 +23,8 @@ type Props = {
   templateId: TemplateId
   kind: PrintKind
   shape: SheetShape
+  /** How a hall plan is set out (`?arrangement=`, from a template page's carousel). */
+  arrangement: PlanArrangement
   /** An event example page's list to start from (`?example=`), or null. */
   example: { slug: string; doc: ListDocument } | null
 }
@@ -34,7 +36,7 @@ type Props = {
  * asked. A browser that refuses to store it (site data blocked) is told so here: the editor reads
  * the draft back, and opening it without one would send the guest straight back to this page.
  */
-export const NewListClient: FC<Props> = ({ templateId, kind, shape, example }) => {
+export const NewListClient: FC<Props> = ({ templateId, kind, shape, arrangement, example }) => {
   const t = useTranslations('Editor')
   const tCommon = useTranslations('Common')
   const texts = useSampleTexts()
@@ -47,20 +49,20 @@ export const NewListClient: FC<Props> = ({ templateId, kind, shape, example }) =
   const build = useCallback((): ListDocument => {
     // The example's own list, as its page shows it (already fitted to its page).
     if (example) return structuredClone(example.doc)
-    const doc = newListDocument(templateId, kind, { title: t('untitled'), shape, texts })
+    const doc = newListDocument(templateId, kind, { title: t('untitled'), shape, arrangement, texts })
     // A hall plan starts on one page, as when it is picked in the editor (KindPanel).
     const textScale = startingPlanScale(doc, measureText)
     return textScale === null ? doc : { ...doc, design: { ...doc.design, textScale } }
-  }, [example, kind, shape, t, texts, templateId])
+  }, [arrangement, example, kind, shape, t, texts, templateId])
 
   const start = useCallback(async () => {
     const id = user
-      ? await dedupe(`new-list:${templateId}:${kind}:${shape}:${example?.slug ?? ''}`, async () => (await createListAPI(build())).id)
+      ? await dedupe(`new-list:${templateId}:${kind}:${shape}:${arrangement}:${example?.slug ?? ''}`, async () => (await createListAPI(build())).id)
       : startLocalDraft(build())
     if (!id) return setStorageBlocked(true)
     useEditorUiStore.getState().markJustCreated(id)
     router.replace(editorPath(id))
-  }, [build, example, kind, router, shape, templateId, user])
+  }, [arrangement, build, example, kind, router, shape, templateId, user])
 
   // Once per visit: a re-render must never start a second list.
   const startedRef = useRef(false)
@@ -81,7 +83,7 @@ export const NewListClient: FC<Props> = ({ templateId, kind, shape, example }) =
           subTitle={t('storageBlockedText')}
           extra={
             <div className='flex flex-wrap justify-center gap-2'>
-              <Link href={`${ROUTES.signIn}?${RETURN_TO_QUERY}=${encodeURIComponent(example ? newListFromExamplePath(example.slug) : newListPath({ template: templateId, kind, shape }))}`}>
+              <Link href={`${ROUTES.signIn}?${RETURN_TO_QUERY}=${encodeURIComponent(example ? newListFromExamplePath(example.slug) : newListPath({ template: templateId, kind, shape, arrangement }))}`}>
                 <Button type='primary'>{t('guestBannerCta')}</Button>
               </Link>
               <Link href={ROUTES.templates}>

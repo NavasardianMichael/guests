@@ -13,7 +13,7 @@ import { ShapedSheetPreview } from '@components/templates/TemplateShape'
 import { ArrowRightOutlined } from '@components/ui/icons'
 
 /**
- * One block per print kind. The seating board leads, then the hall — its four arrangements,
+ * One block per print kind. The seating board leads, then the hall — four of its arrangements,
  * each on a different template, so the block shows how the tables are set out and not four
  * recolourings of one layout. The guest list and the place cards follow. Every block leads with
  * the free template, badged, so each kind shows what prints without a pass; the others are the

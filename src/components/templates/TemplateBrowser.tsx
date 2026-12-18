@@ -1,7 +1,6 @@
 'use client'
 
 import { type FC, useEffect, useMemo, useState } from 'react'
-import { IdcardOutlined, LayoutOutlined, TableOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { useTranslations } from 'next-intl'
 import { type ListDocument, PLAN_ARRANGEMENTS, type PlanArrangement, PRINT_KINDS, type PrintKind } from '@store/lists/single/types'
 import { useSampleTexts } from '@hooks/useSampleTexts'
@@ -10,16 +9,10 @@ import { TEMPLATE_LIST, type TemplateId } from '@constants/templates'
 import { cn } from '@helpers/cn'
 import { previewDocument } from '@helpers/listFactory'
 import { TemplateCard } from './TemplateCard'
+import { KIND_ICON } from './TemplateKind'
 import { ShapedSheetPreview, TemplateShapePicker, useTemplateShapePending } from './TemplateShape'
 
-const KIND_ICON = {
-  seating: TableOutlined,
-  list: UnorderedListOutlined,
-  plan: LayoutOutlined,
-  cards: IdcardOutlined,
-} as const
-
-/** One skin for the arrangement row, so the four halls differ by how the tables sit. */
+/** One skin for the arrangement row, so the halls differ by how the tables sit. */
 const ARRANGEMENT_TEMPLATE: TemplateId = 'carpet'
 
 type Props = { kind: PrintKind; arrangement: PlanArrangement }
@@ -27,7 +20,7 @@ type Props = { kind: PrintKind; arrangement: PlanArrangement }
 /**
  * The catalogue as each thing a template prints. Choosing updates at once; the URL
  * (`?kind=plan&arrangement=around`) follows, so a shared link and a refresh open on the same
- * view. The hall plan adds its four arrangements, and the templates below are set out that way.
+ * view. The hall plan adds its arrangements, and the templates below are set out that way.
  */
 export const TemplateBrowser: FC<Props> = ({ kind: kindProp, arrangement: arrangementProp }) => {
   const t = useTranslations('Templates')

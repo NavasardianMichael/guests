@@ -1,3 +1,5 @@
+import type { ListDesign } from '@store/lists/single/types'
+import { sheetShapeOf } from '@helpers/sheetShape'
 import type { FontSlug } from './fonts'
 
 /**
@@ -667,10 +669,12 @@ export const DEFAULT_TEMPLATE_ID: TemplateId = 'memorial'
 export const FREE_TEMPLATE_ID: TemplateId = 'memorial'
 
 /**
- * May a list in this template download? The free template always; any template while the
- * owner's access pass runs (`active`). Twin: `printTerms` on the server.
+ * May a list download as designed? Anything while the owner's access pass runs (`active`);
+ * without one, the free template on a rectangular sheet (place cards are rectangles in any
+ * shape). Twin: `printTerms` + `printedDesign` on the server, which prints a free list as a rectangle.
  */
-export const isPrintable = (templateId: TemplateId, active: boolean): boolean => TEMPLATES[templateId].free || active
+export const isPrintable = (design: Pick<ListDesign, 'templateId' | 'kind' | 'shape'>, active: boolean): boolean =>
+  active || (TEMPLATES[design.templateId].free && sheetShapeOf(design) === 'rectangle')
 
 export const isTemplateId = (value: unknown): value is TemplateId =>
   typeof value === 'string' && (TEMPLATE_IDS as readonly string[]).includes(value)

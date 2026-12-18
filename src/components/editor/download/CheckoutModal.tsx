@@ -17,10 +17,10 @@ import { usePdfDownload } from '@hooks/usePdfDownload'
 import { ERROR_CODES } from '@constants/errors'
 import { accessAfterPurchase, formatAmount, isAccessActive, PASS_DAYS, PASS_PRICE_AMD } from '@constants/pricing'
 import { CHECKOUT_QUERY, ROUTES } from '@constants/routes'
-import { FREE_TEMPLATE_ID, isPrintable, TEMPLATES } from '@constants/templates'
+import { FREE_TEMPLATE_ID, isPrintable } from '@constants/templates'
 import { cn } from '@helpers/cn'
 import { processError } from '@helpers/error'
-import { designInTemplate } from '@helpers/listFactory'
+import { freePrintDesign } from '@helpers/listFactory'
 import { isDraftId } from '@helpers/localDraft'
 import { SheetPreview } from '@components/sheet/SheetPreview'
 import { ErrorAlert } from '@components/ui/ErrorAlert'
@@ -30,11 +30,11 @@ import { flushSave } from '../useAutosave'
 
 /**
  * The list as each option prints it: as designed (full access), or restyled in the free
- * template. Reads the document itself, mounted only while the dialog is open.
+ * template on a rectangular sheet. Reads the document itself, mounted only while the dialog is open.
  */
 const OptionPreview: FC<{ free?: boolean }> = ({ free = false }) => {
   const doc = useListEditorStore.use.doc()
-  const shown = useMemo(() => (doc && free ? { ...doc, design: designInTemplate(doc.design, FREE_TEMPLATE_ID) } : doc), [doc, free])
+  const shown = useMemo(() => (doc && free ? { ...doc, design: freePrintDesign(doc.design) } : doc), [doc, free])
   if (!shown) return null
   return <SheetPreview doc={shown} />
 }
@@ -128,14 +128,14 @@ const GuestWarningModal: FC<GuestWarningProps> = ({ open, redirecting, onContinu
 
 /**
  * The two ways to download, side by side where there is room (as cv-builder's): this list in
- * the free template (with the "made with" line, for that file only — the list on screen keeps
- * its template), and full access (docs/PAYMENTS.md) — one payment opens every template and
+ * the free template on a rectangular sheet (with the "made with" line, for that file only — the
+ * list on screen keeps its template and shape), and full access (docs/PAYMENTS.md) — one payment opens every template and
  * kind, clean, for `PASS_DAYS`; bought while a pass runs, the days go on top. Before paying
  * the buyer is told when the days start and end, what stays when they end (everything: the
  * lists, editable and printable in the free template) and how long unused lists are kept. The
  * list is saved first, so what prints after is what is on screen. The free card is left out
  * where it offers nothing: while a pass runs (Download already prints what is on screen), or
- * for a list already in the free template. It is back the next time the dialog opens, for as
+ * for a list that already prints free as it is (the free template, a rectangle). It is back the next time the dialog opens, for as
  * long as no pass runs. Neither path needs an account; paying without one is warned about
  * once, on the way to the bank. Opened by either Download button, the access chip (to add
  * days), or `?checkout=1` (back from signing in to pay).
@@ -155,7 +155,7 @@ export const CheckoutModal: FC = () => {
   const open = useEditorUiStore.use.checkoutOpen()
   const setOpen = useEditorUiStore.use.setCheckoutOpen()
   const listId = useListEditorStore.use.listId()
-  const templateId = useListEditorStoreBase((state) => state.doc?.design.templateId)
+  const design = useListEditorStoreBase((state) => state.doc?.design)
   const isGuest = !useAuthStore.use.user()
   const until = useAccessUntil()
   const now = useNow()
@@ -170,20 +170,20 @@ export const CheckoutModal: FC = () => {
   // Back from signing in to pay: open once the access is known, unless it runs by now (it may
   // have been bought as a guest and moved to the account).
   useEffect(() => {
-    if (until === undefined || !templateId) return
+    if (until === undefined || !design) return
     if (new URLSearchParams(window.location.search).get(CHECKOUT_QUERY) !== '1') return
     window.history.replaceState(null, '', window.location.pathname)
-    if (!isPrintable(templateId, isAccessActive(until, Date.now()))) useEditorUiStoreBase.getState().setCheckoutOpen(true)
-  }, [until, templateId])
+    if (!isPrintable(design, isAccessActive(until, Date.now()))) useEditorUiStoreBase.getState().setCheckoutOpen(true)
+  }, [until, design])
 
-  if (!templateId || !listId) return null
+  if (!design || !listId) return null
 
   const free = tTemplates(`names.${FREE_TEMPLATE_ID}`)
   const price = tCommon('amount', { amount: formatAmount(PASS_PRICE_AMD) })
   const known = until ?? null
   const active = isAccessActive(known, now)
   const ends = formatDate(accessAfterPurchase(known, now))
-  const showFree = !active && !TEMPLATES[templateId].free
+  const showFree = !active && !isPrintable(design, false)
 
   const close = () => {
     setConfirmingGuest(false)
@@ -225,7 +225,7 @@ export const CheckoutModal: FC = () => {
     }
   }
 
-  /** This list, restyled in the free template for the file only. The open list is left as it is. */
+  /** This list, restyled in the free template as a rectangle, for the file only. The open list is left as it is. */
   const downloadFree = async () => {
     const current = useListEditorStoreBase.getState()
     if (!current.listId || !current.doc) return
@@ -237,7 +237,7 @@ export const CheckoutModal: FC = () => {
     if (!saved) return
     const result = await downloadPdf(
       current.listId,
-      { ...saved, design: designInTemplate(saved.design, FREE_TEMPLATE_ID) },
+      { ...saved, design: freePrintDesign(saved.design) },
       { asGiven: true }
     )
     if (result === 'done') close()

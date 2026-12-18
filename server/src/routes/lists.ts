@@ -13,6 +13,7 @@ import { mapList } from '../mappers/entities.js'
 import { type ListOwner, listOwnerOf, ownerKey, requireListOwner } from '../middleware/auth.js'
 import { asyncHandler, HttpError } from '../middleware/error.js'
 import { recordDownload } from '../services/downloads.js'
+import { printedDesign } from '../services/entitlement.js'
 import { coerceContent, coerceDesign, coerceTitle, DEFAULT_LIST_TITLE } from '../services/listDocument.js'
 import { printTermsFor } from '../services/payments.js'
 
@@ -170,7 +171,7 @@ listsRouter.delete(
 /**
  * The PDF, as designed — on the terms `services/entitlement.ts` sets (every template, clean,
  * while its owner's pass runs, asked again so a refund takes it back; the free template with
- * the "made with" line otherwise). Every one sent in full is recorded (`PdfDownload`): against
+ * the "made with" line, as a rectangle, otherwise). Every one sent in full is recorded (`PdfDownload`): against
  * its payment when under a pass, and either way as a use that keeps the list from the
  * retention sweep.
  */
@@ -186,7 +187,7 @@ listsRouter.get(
     await sendPdf(
       res,
       list.id,
-      { title: list.title, content: coerceContent(list.content), design, watermark: terms.watermark, watermarkText: WATERMARK_TEXT },
+      { title: list.title, content: coerceContent(list.content), design: printedDesign(design, terms), watermark: terms.watermark, watermarkText: WATERMARK_TEXT },
       recordDownload(req, { listId: list.id, templateId: design.templateId, paymentId: terms.paymentId })
     )
   })

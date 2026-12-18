@@ -9,6 +9,7 @@ import { startingPlanScale } from '@helpers/fitSheet'
 import { measureText } from '@helpers/measureText'
 import { SheetPreview } from '@components/sheet/SheetPreview'
 import { ShapePicker } from './ShapePicker'
+import { useShownKind } from './TemplateKind'
 
 type ShapeChoice = { shape: SheetShape; setShape: (shape: SheetShape) => void; pending: boolean }
 
@@ -118,11 +119,12 @@ export const ShapedSheetPreview: FC<{ doc: ListDocument; className?: string }> =
   return <SheetPreview doc={shaped} fit={fitPlanPreview} className={className} />
 }
 
-/** "Use this template", starting the list in the chosen shape. */
+/** "Use this template", starting the list in the chosen shape — and, on a template's page, the kind showing. */
 export const UseTemplateLink: FC<{ templateId: TemplateId; className?: string; children: ReactNode }> = ({ templateId, className, children }) => {
   const choice = useContext(TemplateShapeContext)
+  const shown = useShownKind()
   return (
-    <Link href={newListPath({ template: templateId, shape: choice?.shape })} className={className}>
+    <Link href={newListPath({ template: templateId, shape: choice?.shape, kind: shown?.kind, arrangement: shown?.arrangement })} className={className}>
       {children}
     </Link>
   )

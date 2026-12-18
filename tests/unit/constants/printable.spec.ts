@@ -1,20 +1,41 @@
 import { describe, expect, it } from 'vitest'
 import { processAccessResponse } from '@api/purchases/processors'
+import type { PrintKind, SheetShape } from '@store/lists/single/types'
 import { accessAfterPurchase, accessDaysLeft, isAccessActive, PASS_DAYS } from '@constants/pricing'
-import { FREE_TEMPLATE_ID, isPrintable } from '@constants/templates'
+import { FREE_TEMPLATE_ID, isPrintable, type TemplateId } from '@constants/templates'
+import { freePrintDesign, templateDesign } from '@helpers/listFactory'
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.UTC(2026, 10, 9, 12)
 
 describe('isPrintable', () => {
+  const design = (templateId: TemplateId, shape: SheetShape = 'rectangle', kind: PrintKind = 'seating') => ({ templateId, shape, kind })
+
   it('prints the free template with or without a pass', () => {
-    expect(isPrintable(FREE_TEMPLATE_ID, false)).toBe(true)
-    expect(isPrintable(FREE_TEMPLATE_ID, true)).toBe(true)
+    expect(isPrintable(design(FREE_TEMPLATE_ID), false)).toBe(true)
+    expect(isPrintable(design(FREE_TEMPLATE_ID), true)).toBe(true)
   })
 
   it('prints a premium template only while a pass runs', () => {
-    expect(isPrintable('ivory', false)).toBe(false)
-    expect(isPrintable('ivory', true)).toBe(true)
+    expect(isPrintable(design('ivory'), false)).toBe(false)
+    expect(isPrintable(design('ivory'), true)).toBe(true)
+  })
+
+  it('prints a shaped sheet only while a pass runs; place cards are rectangles whatever the shape', () => {
+    expect(isPrintable(design(FREE_TEMPLATE_ID, 'oval'), false)).toBe(false)
+    expect(isPrintable(design(FREE_TEMPLATE_ID, 'oval'), true)).toBe(true)
+    expect(isPrintable(design(FREE_TEMPLATE_ID, 'oval', 'cards'), false)).toBe(true)
+  })
+})
+
+describe('freePrintDesign', () => {
+  it('restyles in the free template, on a rectangle', () => {
+    const shaped = templateDesign('ivory', 'plan', 'arch')
+    const free = freePrintDesign(shaped)
+    expect(free.templateId).toBe(FREE_TEMPLATE_ID)
+    expect(free.shape).toBe('rectangle')
+    expect(free.kind).toBe('plan')
+    expect(isPrintable(free, false)).toBe(true)
   })
 })
 

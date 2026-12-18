@@ -15,9 +15,9 @@ import { flushSave } from './useAutosave'
 /**
  * Download PDF. It goes through the API's PDF (headless Chrome printing `/render`), so the
  * file is exactly what the venue's printer will print — sized to the chosen paper, fonts
- * embedded. A saved list is saved first: the server prints its copy. A premium template without
- * a running access pass opens the checkout (`CheckoutModal`), which can also download this
- * list in the free template without changing it.
+ * embedded. A saved list is saved first: the server prints its copy. A premium template or a
+ * shaped sheet without a running access pass opens the checkout (`CheckoutModal`), which can
+ * also download this list in the free template, as a rectangle, without changing it.
  */
 type Props = {
   /** The word beside the icon at every width; the editor's top bar hides it on phones. */
@@ -37,7 +37,7 @@ export const PdfActions: FC<Props> = ({ label = false }) => {
     const { listId, doc } = useListEditorStoreBase.getState()
     if (!listId || !doc) return
     const active = accessActiveNow()
-    if (active !== null && !isPrintable(doc.design.templateId, active)) return setCheckoutOpen(true)
+    if (active !== null && !isPrintable(doc.design, active)) return setCheckoutOpen(true)
     if (!isDraftId(listId) && !(await flushSave())) {
       void message.error(tErrors('kinds.server'))
       return

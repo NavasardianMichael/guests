@@ -8,12 +8,19 @@ const isKind = (value: string | null): value is PrintKind => !!value && (PRINT_K
 const isArrangement = (value: string | null): value is PlanArrangement =>
   !!value && (PLAN_ARRANGEMENTS as readonly string[]).includes(value)
 
-/** `?kind=` and `?arrangement=` from a gallery URL, or the defaults when they are absent or unknown. */
-export const viewFromQuery = (query: Record<string, string | string[] | undefined>): { kind: PrintKind; arrangement: PlanArrangement } => {
+/**
+ * `?kind=` and `?arrangement=` from a gallery URL, or the defaults when they are absent or
+ * unknown: a seating board, and the hall in `fallback` (rows in the gallery; a template's page
+ * passes `TEMPLATE_PAGE_ARRANGEMENT`).
+ */
+export const viewFromQuery = (
+  query: Record<string, string | string[] | undefined>,
+  fallback: PlanArrangement = 'rows'
+): { kind: PrintKind; arrangement: PlanArrangement } => {
   const kind = one(query[KIND_QUERY])
   const arrangement = one(query[ARRANGEMENT_QUERY])
   return {
     kind: isKind(kind) ? kind : 'seating',
-    arrangement: isArrangement(arrangement) ? arrangement : 'rows',
+    arrangement: isArrangement(arrangement) ? arrangement : fallback,
   }
 }

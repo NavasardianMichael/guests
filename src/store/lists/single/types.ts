@@ -189,9 +189,11 @@ export type Size = { w: number; h: number }
 /**
  * How the app sets out the hall while nothing on it is placed by hand: in centred rows; round
  * tables around the dance floor; tables down both sides of a dance floor in the middle; rows of
- * long tables facing the stage. The stage stands at the top and the entrance at the bottom.
+ * long tables facing the stage; staggered rows of round tables; a horseshoe (U) or a hollow
+ * square round the dance floor; the couple's table at the head with the guests either side of
+ * the floor. The stage stands at the top and the entrance at the bottom.
  */
-export const PLAN_ARRANGEMENTS = ['rows', 'around', 'sides', 'banquet'] as const
+export const PLAN_ARRANGEMENTS = ['rows', 'around', 'sides', 'banquet', 'staggered', 'horseshoe', 'perimeter', 'head'] as const
 export type PlanArrangement = (typeof PLAN_ARRANGEMENTS)[number]
 
 export type Plan = {

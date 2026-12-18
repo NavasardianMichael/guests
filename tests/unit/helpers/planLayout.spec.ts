@@ -180,7 +180,7 @@ describe('the hall arrangements', () => {
     sheet.blocks.find((block) => block.type === 'venue' && block.item.kind === kind) as SheetBlock
   const centre = (block: SheetBlock) => ({ x: block.x + block.w / 2, y: block.y + block.h / 2 })
 
-  for (const arrangement of ['around', 'sides', 'banquet'] as const) {
+  for (const arrangement of ['around', 'sides', 'banquet', 'staggered', 'horseshoe', 'perimeter', 'head'] as const) {
     it(`${arrangement}: one page, inside the printable area, nothing on top of anything, stage at the top and entrance at the bottom`, () => {
       const sheet = layoutSheet(arrangedDoc(arrangement), measure)
       expect(sheet.pages).toBe(1)
@@ -229,6 +229,51 @@ describe('the hall arrangements', () => {
     const tables = sheet.blocks.filter((block): block is PlanTableBlock => block.type === 'plantable')
     expect(tables.every((table) => table.shape === 'rect')).toBe(true)
     expect(tables.every((table) => table.y > floor.y + floor.h)).toBe(true)
+  })
+
+  it('staggered: round tables, every other row one fewer and set in the gaps of the row above', () => {
+    const sheet = layoutSheet(arrangedDoc('staggered', 7), measure)
+    const tables = sheet.blocks.filter((block): block is PlanTableBlock => block.type === 'plantable')
+    expect(tables.every((table) => table.shape === 'round')).toBe(true)
+    const rows = [...new Set(tables.map((table) => Math.round(centre(table).y)))].sort((a, b) => a - b)
+    expect(rows.length).toBeGreaterThan(1)
+    const xs = (y: number) => tables.filter((table) => Math.round(centre(table).y) === y).map((table) => centre(table).x)
+    const [first, second] = [xs(rows[0]), xs(rows[1])]
+    expect(second.length).toBe(first.length - 1)
+    for (const x of second) expect(first.some((other) => Math.abs(other - x) < 1)).toBe(false)
+  })
+
+  it('horseshoe: long tables left of, right of and below the dance floor, none above it', () => {
+    const sheet = layoutSheet(arrangedDoc('horseshoe'), measure)
+    const floor = byKind(sheet, 'dancefloor')
+    const tables = sheet.blocks.filter((block): block is PlanTableBlock => block.type === 'plantable')
+    expect(tables.every((table) => table.shape === 'rect')).toBe(true)
+    expect(tables.some((table) => table.x + table.w <= floor.x)).toBe(true)
+    expect(tables.some((table) => table.x >= floor.x + floor.w)).toBe(true)
+    expect(tables.some((table) => table.y >= floor.y + floor.h)).toBe(true)
+    expect(tables.some((table) => table.y + table.h <= floor.y && table.x < floor.x + floor.w && table.x + table.w > floor.x)).toBe(false)
+  })
+
+  it('perimeter: tables on all four sides of the dance floor', () => {
+    const sheet = layoutSheet(arrangedDoc('perimeter'), measure)
+    const floor = byKind(sheet, 'dancefloor')
+    const tables = sheet.blocks.filter((block) => block.type === 'plantable')
+    expect(tables.some((table) => table.x + table.w <= floor.x)).toBe(true)
+    expect(tables.some((table) => table.x >= floor.x + floor.w)).toBe(true)
+    expect(tables.some((table) => table.y + table.h <= floor.y)).toBe(true)
+    expect(tables.some((table) => table.y >= floor.y + floor.h)).toBe(true)
+  })
+
+  it('head: the first table, long, alone under the stage; the rest either side of the dance floor', () => {
+    const sheet = layoutSheet(arrangedDoc('head'), measure)
+    const stage = byKind(sheet, 'stage')
+    const floor = byKind(sheet, 'dancefloor')
+    const tables = sheet.blocks.filter((block): block is PlanTableBlock => block.type === 'plantable')
+    const [head, ...rest] = tables
+    expect(head.shape).toBe('rect')
+    expect(centre(head).x).toBeCloseTo(centre(stage).x, 5)
+    expect(head.y + head.h).toBeLessThanOrEqual(floor.y)
+    expect(rest.every((table) => table.x + table.w <= floor.x || table.x >= floor.x + floor.w)).toBe(true)
   })
 
   it('sets a table added later out with the rest while nothing is placed by hand; once something is, it takes a free spot', () => {

@@ -30,12 +30,17 @@ export const ROUTES = {
   paymentResult: '/payment/result',
 } as const
 
+/** How a template's page sets out its hall plan when the URL does not say: round the dance floor. */
+export const TEMPLATE_PAGE_ARRANGEMENT: PlanArrangement = 'around'
+
 /** A template's page, optionally already showing the print kind (and hall arrangement) it was opened from. */
 export const templatePath = (id: TemplateId, options: { kind?: PrintKind; arrangement?: PlanArrangement } = {}): string => {
   const path = `${ROUTES.templates}/${id}`
   const query = new URLSearchParams()
   if (options.kind && options.kind !== 'seating') query.set(KIND_QUERY, options.kind)
-  if (options.kind === 'plan' && options.arrangement && options.arrangement !== 'rows') query.set(ARRANGEMENT_QUERY, options.arrangement)
+  if (options.kind === 'plan' && options.arrangement && options.arrangement !== TEMPLATE_PAGE_ARRANGEMENT) {
+    query.set(ARRANGEMENT_QUERY, options.arrangement)
+  }
   const search = query.toString()
   return search ? `${path}?${search}` : path
 }
@@ -63,11 +68,15 @@ export const newListFromExamplePath = (slug: string): string => `${ROUTES.editor
 
 export const editorPath = (listId: string): string => `${ROUTES.editor}/${listId}`
 
-export const newListPath = (options: { template?: TemplateId; kind?: PrintKind; shape?: SheetShape } = {}): string => {
+/** A new list, optionally in a template, kind, shape and (for the hall plan) arrangement; the defaults stay off the URL. */
+export const newListPath = (
+  options: { template?: TemplateId; kind?: PrintKind; shape?: SheetShape; arrangement?: PlanArrangement } = {}
+): string => {
   const query = new URLSearchParams()
   if (options.template) query.set(TEMPLATE_QUERY, options.template)
   if (options.kind) query.set(KIND_QUERY, options.kind)
   if (options.shape && options.shape !== 'rectangle') query.set(SHAPE_QUERY, options.shape)
+  if (options.kind === 'plan' && options.arrangement && options.arrangement !== 'rows') query.set(ARRANGEMENT_QUERY, options.arrangement)
   const search = query.toString()
   return search ? `${ROUTES.editorNew}?${search}` : ROUTES.editorNew
 }

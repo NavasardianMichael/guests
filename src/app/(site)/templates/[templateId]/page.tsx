@@ -7,7 +7,7 @@ import type { CreativeWork, WithContext } from 'schema-dts'
 import { APP_NAME } from '@constants/app'
 import { FONTS, fontSourceUrl } from '@constants/fonts'
 import { formatAmount, PASS_DAYS, PASS_PRICE_AMD } from '@constants/pricing'
-import { ROUTES, templatePath } from '@constants/routes'
+import { ROUTES, TEMPLATE_PAGE_ARRANGEMENT, templatePath } from '@constants/routes'
 import { isTemplateId, TEMPLATE_IDS, TEMPLATE_LIST, TEMPLATES } from '@constants/templates'
 import { pageMetadata } from '@helpers/metadata'
 import { viewFromQuery } from '@helpers/templateQuery'
@@ -17,6 +17,7 @@ import { JsonLd } from '@components/seo/JsonLd'
 import { SheetFontsLink } from '@components/sheet/SheetFontsLink'
 import { KindSlider } from '@components/templates/KindSlider'
 import { TemplateCard } from '@components/templates/TemplateCard'
+import { TemplateKindPicker, TemplateKindProvider } from '@components/templates/TemplateKind'
 import { TemplateShapePicker, TemplateShapeProvider, UseTemplateLink } from '@components/templates/TemplateShape'
 import { ArrowRightOutlined } from '@components/ui/icons'
 
@@ -43,7 +44,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function TemplatePage({ params, searchParams }: Props) {
   const { templateId } = await params
-  const view = viewFromQuery(await searchParams)
+  const view = viewFromQuery(await searchParams, TEMPLATE_PAGE_ARRANGEMENT)
   if (!isTemplateId(templateId)) notFound()
 
   const t = await getTranslations('Templates')
@@ -75,6 +76,7 @@ export default async function TemplatePage({ params, searchParams }: Props) {
 
   return (
     <TemplateShapeProvider>
+    <TemplateKindProvider initialKind={view.kind} arrangement={view.arrangement}>
     <div className='mesh-bg'>
       <SheetFontsLink />
       <JsonLd
@@ -97,7 +99,6 @@ export default async function TemplatePage({ params, searchParams }: Props) {
           </nav>
           <h1 className='text-balance mt-4 font-display text-title font-extrabold tracking-tight text-ink sm:text-5xl'>{title}</h1>
           <p className='mt-3 text-base font-medium text-accent-strong sm:text-lg'>{t(`taglines.${templateId}`)}</p>
-          <p className='mt-5 text-base leading-relaxed text-muted sm:text-lg'>{t('detailText')}</p>
 
           <dl className='mt-8 grid gap-5 sm:grid-cols-2'>
             <div>
@@ -125,6 +126,17 @@ export default async function TemplatePage({ params, searchParams }: Props) {
             </div>
           </dl>
 
+          {/* What it prints, named on the page (the carousel beside it shows each): picking one shows it there. */}
+          <section className='mt-8' aria-labelledby='template-prints'>
+            <h2 id='template-prints' className='m-0 text-xs font-semibold tracking-wider text-muted uppercase'>
+              {t('printsLabel')}
+            </h2>
+            <p className='m-0 mt-1.5 text-sm text-muted'>{t('printsHint')}</p>
+            <div className='mt-3'>
+              <TemplateKindPicker />
+            </div>
+          </section>
+
           <section className='mt-8' aria-labelledby='template-shape'>
             <h2 id='template-shape' className='m-0 text-xs font-semibold tracking-wider text-muted uppercase'>
               {tShapes('label')}
@@ -145,7 +157,7 @@ export default async function TemplatePage({ params, searchParams }: Props) {
           </div>
         </div>
 
-        <KindSlider templateId={templateId} kind={view.kind} arrangement={view.arrangement} />
+        <KindSlider templateId={templateId} />
       </div>
 
       <section className='mx-auto max-w-page px-4 pb-10 md:px-6' aria-labelledby='other-templates'>
@@ -165,6 +177,7 @@ export default async function TemplatePage({ params, searchParams }: Props) {
         </div>
       </section>
     </div>
+    </TemplateKindProvider>
     </TemplateShapeProvider>
   )
 }

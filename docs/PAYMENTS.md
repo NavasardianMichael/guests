@@ -7,8 +7,10 @@ without limit — and **15 guest lists read from a photo** (below, Photo reading
 while one is still running **adds its 21 days on top** of it, and its 15 photo reads.
 
 Free, for anyone: building any list in any template (typed, pasted, Excel / CSV), previewing
-it, and printing it in the free template (`memorial`, “Classic” in the interface) with the
-"made with" line on each page. Reading a list from a photo is not free.
+it, and printing it in the free template (`memorial`, “Classic” in the interface) on a plain
+rectangular sheet with the "made with" line on each page. Sheet shapes (arch, oval…) print only
+under a pass; a free print of a shaped list comes out as a rectangle. Reading a list from a
+photo is not free.
 
 When a pass runs out **nothing is deleted**: the lists stay, editable, previewable and printable
 in the free template. Only what has gone **unused for a year** is removed (below, Retention).
@@ -35,8 +37,9 @@ and `chain` (the payments the latest window is made of).
 `GET /purchases` answers `{ accessUntil, payment }` to the web (`accessUntil` ISO or null;
 `payment` the status of `?payment=<id>` when it is the visitor's). Both PDF routes ask
 `printTermsFor` (`services/payments.ts`): a running pass prints any template clean; without
-one only the free template prints, with the line. `printTerms` in `services/entitlement.ts` is
-the pure rule, `isPrintable` in `src/constants/templates.ts` its web twin.
+one only the free template prints, with the line, as a rectangle (`printedDesign` drops the
+shape). `printTerms` + `printedDesign` in `services/entitlement.ts` are the pure rule,
+`isPrintable` in `src/constants/templates.ts` its web twin.
 
 Any list may be in any template at any time — nothing is locked to what was paid.
 
@@ -59,10 +62,11 @@ The 21 days, and what happens after them, are said wherever money is:
 
 ## Flow
 
-1. Editor → **Download PDF**, list in a premium template without a running pass →
+1. Editor → **Download PDF**, list in a premium template or a shape without a running pass →
    `CheckoutModal` (also opened by the access chip, by `?checkout=1`: from the dashboard's
    Download, or back from signing in to pay). While no pass runs it also downloads the list in
-   the free template, for that file only — the list on screen keeps its template.
+   the free template as a rectangle (`freePrintDesign`), for that file only — the list on
+   screen keeps its template and shape.
 2. **Pay** → the list is saved → `POST /purchases/checkout { listId?, client, resume? }`
    (`useCheckout`) → `startCheckout` writes a `pending` `Payment` and returns the gateway's page
    URL (`redirectUrl`). Before that, the route guards against charging one click twice (below).

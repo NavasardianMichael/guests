@@ -298,7 +298,8 @@
     "otherTemplates": "Other templates",
     "detailTitle": "“{name}” template",
     "detailDescription": "The “{name}” template for seating charts, guest lists and place cards: {tagline}.",
-    "detailText": "One template, four ways: a seating chart by table, a guest list for the entrance, place cards to cut out and the hall plan with every table. Every colour, font and position can be changed.",
+    "printsLabel": "What it prints",
+    "printsHint": "Pick one to see it in the preview.",
     "kindsLabel": "Shown as",
     "updating": "Updating the previews",
     "slider": {
@@ -345,8 +346,8 @@
   },
   "Shapes": {
     "label": "Shape",
-    "hint": "The sheet prints in this shape with a cut line along its edge, and the names follow its curve. Every template below takes it.",
-    "pageHint": "Pick a shape: every template on this page takes it, and your list starts in it.",
+    "hint": "The sheet prints in this shape with a cut line along its edge, and the names follow its curve. Every template below takes it. Free downloads print as a rectangle; shapes come with full access.",
+    "pageHint": "Pick a shape: every template on this page takes it, and your list starts in it. Free downloads print as a rectangle; shapes come with full access.",
     "galleryHint": "Pick a shape to see every template in it; a template you open keeps it.",
     "cardsNote": "Place cards are always rectangular.",
     "names": {
@@ -374,12 +375,12 @@
       "Unlimited lists and guests",
       "Import from Excel, CSV and pasted text",
       "Every template to try and preview",
-      "PDF in “Classic”, with a small “made with” line"
+      "PDF in “Classic” on a rectangular sheet, with a small “made with” line"
     ],
     "paid": "Full access",
     "perPass": "for {days} days, one payment",
     "paidItems": [
-      "All 46 templates, for all your lists",
+      "All 46 templates and every sheet shape, for all your lists",
       "Seating board, list, place cards and hall plan",
       "No “made with” line, unlimited downloads",
       "A list from a photo, 15 photos",
@@ -863,7 +864,7 @@
       "checkoutTitle": "Download the PDF",
       "checkoutLead": "One payment opens everything for {days} days: every template, the seating board, guest list, place cards and hall plan, without the “made with” line.",
       "includes": [
-        "Every template, for all your lists",
+        "Every template and sheet shape, for all your lists",
         "Seating board, guest list, place cards and hall plan",
         "No “made with” line on the pages",
         "Unlimited editing and downloads",
@@ -878,7 +879,7 @@
       "freeDownload": "Download in “{free}”",
       "freeIncludes": [
         "Your guests and layout as they are",
-        "In the “Classic” template",
+        "In the “Classic” template, on a rectangular sheet",
         "A small “made with” line on each page"
       ],
       "guestWarningTitle": "Paying without an account",
@@ -891,7 +892,7 @@
       "startsNow": "The {days} days start when the payment goes through: access runs until {date}. Until you’re ready to print, build and preview for free.",
       "extendNote": "Your access runs until {until}. A new payment adds {days} more days: until {date}.",
       "afterTitle": "When the {days} days end",
-      "afterText": "Nothing is deleted. Your lists stay saved and editable, and you can still print them in “{free}” with a small “made with” line. To download in other templates or without the line again, pay for another {days} days the same way.",
+      "afterText": "Nothing is deleted. Your lists stay saved and editable, and you can still print them in “{free}”, as rectangles, with a small “made with” line. To download in other templates or shapes, or without the line again, pay for another {days} days the same way.",
       "keptText": "Lists are kept for a year after you last use the site. An account and its lists unused for a year are deleted."
     },
     "access": {
@@ -900,7 +901,7 @@
       "tooltip": "Full access until {date}: every template, clean downloads. When it ends, your lists stay saved. Click to add {passDays} more days."
     },
     "template": {
-      "premiumHint": "Every template is free to try and preview. Downloading in any template other than “{free}” needs full access: {price} for {days} days.",
+      "premiumHint": "Every template is free to try and preview. Downloading in any template other than “{free}”, or in a shape other than the rectangle, needs full access: {price} for {days} days.",
       "accessHint": "Full access runs until {date}: every template downloads without the “made with” line."
     },
     "tabsShort": {
@@ -962,13 +963,21 @@
           "rows": "Rows",
           "around": "Around the dance floor",
           "sides": "Two sides",
-          "banquet": "Long tables"
+          "banquet": "Long tables",
+          "staggered": "Staggered",
+          "horseshoe": "Horseshoe",
+          "perimeter": "Along the walls",
+          "head": "Head table"
         },
         "hints": {
           "rows": "Tables in even rows under the stage and dance floor.",
           "around": "Round tables in a ring around the dance floor.",
           "sides": "Tables down both sides of the dance floor.",
-          "banquet": "Rows of long tables facing the stage."
+          "banquet": "Rows of long tables facing the stage.",
+          "staggered": "Rows of round tables, each between two in front, so everyone sees the stage.",
+          "horseshoe": "Long tables in a U around the dance floor, open towards the stage.",
+          "perimeter": "Tables in a hollow square on all four sides of the dance floor.",
+          "head": "The couple’s long table by the stage, the guests’ tables on both sides of the dance floor."
         }
       }
     },

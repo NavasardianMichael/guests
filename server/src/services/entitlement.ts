@@ -2,7 +2,8 @@ import { FREE_TEMPLATE_IDS, type TemplateId } from '../lib/catalogue.js'
 
 /**
  * Who may print what (docs/PAYMENTS.md). Building is free; an access pass opens everything for
- * its days; without one, the free template (`FREE_TEMPLATE_IDS`) still prints for anyone. As in
+ * its days; without one, the free template (`FREE_TEMPLATE_IDS`) still prints for anyone — on a
+ * plain rectangular sheet, whatever shape the list was designed in (`printedDesign`). As in
  * cv-builder, every download not paid for carries the "made with" line on each page; a print
  * under a pass is clean. Every PDF route asks here (through `printTermsFor` in
  * services/payments.ts, which knows the owner's payments), so nothing else decides.
@@ -13,13 +14,19 @@ export type PrintTerms = {
   allowed: boolean
   /** Stamp the "made with" line on every page. */
   watermark: boolean
+  /** Print the sheet's shape (arch, oval…); without it the sheet prints as a rectangle. */
+  shaped: boolean
 }
 
 /** Pure: the terms, given whether the owner's pass is running. */
 export const printTerms = (list: { templateId: TemplateId; active: boolean }): PrintTerms => {
-  if (list.active) return { allowed: true, watermark: false }
-  return { allowed: FREE_TEMPLATE_IDS.includes(list.templateId), watermark: true }
+  if (list.active) return { allowed: true, watermark: false, shaped: true }
+  return { allowed: FREE_TEMPLATE_IDS.includes(list.templateId), watermark: true, shaped: false }
 }
+
+/** Pure: the design as it prints on these terms — a free print is a rectangle. Twin: `isPrintable` on the web. */
+export const printedDesign = <D extends { shape: string }>(design: D, terms: Pick<PrintTerms, 'shaped'>): D =>
+  terms.shaped || design.shape === 'rectangle' ? design : { ...design, shape: 'rectangle' }
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
