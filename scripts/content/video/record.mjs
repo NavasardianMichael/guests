@@ -1,17 +1,24 @@
 #!/usr/bin/env node
 /**
- * `pnpm content:video` — records the tutorial video (`public/content/video/`) from the real app:
- * choose a template, pick what to print, add guests and seat one at another table, change the
- * look, pick the paper, download the PDF.
+ * `pnpm content:video` — records the tutorial video from the real app: the templates gallery
+ * scrolled through and redrawn in a few shapes (ending on the arch), a template's page and each
+ * thing it prints, then the editor — a guest added and seated at another table, tables swapped,
+ * the texts and table style, the paper, "fit to the page" and back to the template's sizes, the
+ * PDF.
  *
  * Needs the web and the API running (`pnpm dev`) and ffmpeg on the PATH (or FFMPEG). Uses the
  * API's Puppeteer. The captions, the title cards and the visible cursor are injected into the
  * page for the recording only; the app ships none of them. The music is synthesised by
  * `music.mjs` (original, no licence involved).
  *
- * Writes `<NAME>.mp4` (H.264 + AAC, 1920×1080, faststart), `<NAME>.jpg` (the poster) and
- * `<NAME>.vtt` (the captions, timed as recorded), and
- * prints the duration to put in the guide's `video` field (`src/content/guides`).
+ * One recording, two videos, differing only in the opening card: the YouTube one adds "the
+ * site's link is in the comment" (the channel cannot link from the description yet). Both cards
+ * are recorded one after the other; each video keeps its own and drops the other.
+ * - the site's: `public/content/video/<NAME>.{mp4,jpg,vtt}` (shipped, embedded in the guide);
+ * - YouTube's: `out/youtube/<NAME>.{mp4,jpg,vtt}` (not committed; the upload sheet is
+ *   `docs/youtube/<NAME>.md`).
+ * MP4s are H.264 + AAC, 1920×1080, faststart; captions are timed as recorded. Prints the
+ * duration for the guide's `video` field (`src/content/guides`) and YouTube's chapter times.
  */
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -27,6 +34,7 @@ const FFMPEG = process.env.FFMPEG ?? 'ffmpeg'
 const FFPROBE = process.env.FFPROBE ?? 'ffprobe'
 const NAME = 'inchpes-kazmel-hyureri-tsutsak'
 const OUT_DIR = path.join(ROOT, 'public/content/video')
+const YOUTUBE_DIR = path.join(ROOT, 'out/youtube')
 /** The layout size, in CSS pixels: what the app is laid out for while recording. */
 const VIEW = { width: 1280, height: 720 }
 /** Device pixels per CSS pixel: a 1280×720 layout captured as 1920×1080. */
@@ -43,17 +51,28 @@ const SPEED = 2
 const MARK_PX = 4
 const MARK_DEVICE_PX = MARK_PX * SCALE
 /**
- * Cue n is drawn in the strip as grey 20 + 20n, readable back from the decoded frames: room for
- * 11 cues below white, each 20 greys from the next (the decode is read back within ±6).
+ * Cue n is drawn in the strip as grey 20 + 14n, readable back from the decoded frames: room for
+ * 16 cues below white, each 14 greys from the next (the decode is read back within ±6).
  */
-const MARK_STEP = 20
+const MARK_STEP = 14
 const markGrey = (index) => 20 + MARK_STEP * index
-const DOMAIN = 'guests-seating-board.eapps.site'
+const SITE_URL = 'https://guests-seating-board.eapps.site'
 
-/** The template the video starts in. */
-const TEMPLATE = 'pomegranate'
+/** The template the video is made in, and its name in the gallery. */
+const TEMPLATE = 'midnight'
+const TEMPLATE_NAME = 'Կեսգիշեր'
+/** The shapes clicked in the gallery; the last one is the video's. */
+const SHAPES = ['Օվալ', 'Ալիքավոր', 'Վեցանկյուն', 'Կամար']
 /** The caption whose last second is the poster. */
-const POSTER_CUE = '4.'
+const POSTER_CUE = '6.'
+/** The opening card's lines, the YouTube one with its note on where the link is. */
+const OPENING = {
+  title: 'Ինչպես կազմել հյուրերի ցուցակ',
+  subtitle: 'Իմ հյուրերը',
+  detail: 'Նստատեղերի ցուցանակ՝ մի քանի րոպեում',
+  notes: [SITE_URL, 'Առանց գրանցման․ «Դասական» ձևանմուշով՝ անվճար'],
+  youtubeNote: 'Կայքի հղումը՝ մեկնաբանության մեջ',
+}
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -86,6 +105,9 @@ const OVERLAY = () => {
       #rec-card .t { font-size: 54px; font-weight: 700; max-width: 1000px; line-height: 1.15; }
       #rec-card .s { font-size: 26px; color: #f2a65a; font-weight: 600; }
       #rec-card .d { font-size: 22px; color: rgba(255,255,255,.7); }
+      #rec-card .t.url { font-size: 42px; }
+      #rec-card .n { display: flex; flex-direction: column; gap: 6px; margin-top: 22px; font-size: 16px; color: rgba(255,255,255,.55); }
+      #rec-card .n div:first-child { font-size: 18px; color: rgba(255,255,255,.85); letter-spacing: .01em; }
       #rec-marker { position: fixed; left: 0; right: 0; bottom: 0; height: 4px; z-index: 2147483647; pointer-events: none; }`
     document.head.append(style)
     const cursor = document.createElement('div')
@@ -222,10 +244,20 @@ const main = async () => {
     await page.setViewport({ width: VIEW.width, height: VIEW.height + MARK_PX, deviceScaleFactor: SCALE })
 
     // Warm every page first: a dev server compiling mid-recording shows as a long blank wait.
-    for (const warm of ['/', '/templates', `/templates/${TEMPLATE}`, `/editor/new?template=${TEMPLATE}`]) {
+    // The gallery scrolled to its end too, so every template's fonts are cached before the take.
+    for (const warm of ['/', '/templates', `/templates/${TEMPLATE}`, `/editor/new?template=${TEMPLATE}&shape=arch`]) {
       await page.goto(`${ORIGIN}${warm}`, { waitUntil: 'networkidle0', timeout: 180_000 })
+      if (warm !== '/templates') continue
+      for (let y = 0; y < (await page.evaluate(() => document.documentElement.scrollHeight)); y += 500) {
+        await page.evaluate((top) => scrollTo(0, top), y)
+        await wait(250)
+      }
+      await page.waitForNetworkIdle({ timeout: 60_000 }).catch(() => undefined)
     }
-    await page.evaluate(() => localStorage.clear())
+    await page.evaluate(() => {
+      localStorage.clear()
+      sessionStorage.clear()
+    })
     await page.evaluateOnNewDocument(OVERLAY)
 
     // Captions for the <track>. Each caption or card is cue n, and the page paints grey n in
@@ -251,20 +283,42 @@ const main = async () => {
         if (element) element.textContent = value
       }, text)
     }
-    const card = async (title, subtitle, detail, ms) => {
-      await mark(`${subtitle}․ ${title}։ ${detail}։`)
+    /**
+     * A full-screen title card: `subtitle` small above, `title`, `detail` below it, and `notes` in
+     * small print under them (an address first). `url` sets a title that is an address smaller.
+     * Its captions cue carries every line. Replaces a card already up, and clears the caption.
+     */
+    const card = async ({ title, subtitle, detail, notes = [], url = false }, ms) => {
+      await mark([`${subtitle}․ ${title}։ ${detail}։`, ...notes].join(String.fromCharCode(10)))
       await page.evaluate(
-        (t, s, d) => {
+        (t, s, d, n, u) => {
+          sessionStorage.setItem('rec-caption', '')
+          const caption = document.getElementById('rec-caption')
+          if (caption) caption.textContent = ''
           // A card fills the screen: the page's scrollbar must not show through at its edge.
           document.documentElement.style.overflow = 'hidden'
+          document.getElementById('rec-card')?.remove()
           const element = document.createElement('div')
           element.id = 'rec-card'
-          element.innerHTML = `<div class="s">${s}</div><div class="t">${t}</div><div class="d">${d}</div>`
+          const line = (className, text) => {
+            const div = document.createElement('div')
+            div.className = className
+            div.textContent = text
+            return div
+          }
+          element.append(line('s', s), line(u ? 't url' : 't', t), line('d', d))
+          if (n.length) {
+            const small = line('n', '')
+            small.append(...n.map((text) => line('', text)))
+            element.append(small)
+          }
           document.body.append(element)
         },
         title,
         subtitle,
-        detail
+        detail,
+        notes,
+        url
       )
       await wait(ms)
     }
@@ -399,11 +453,18 @@ const main = async () => {
         { timeout: 60_000 },
         name
       )
-    const tableOnSheet = (name) =>
+    /** A table on the canvas by its name, exactly; `part` a selector inside it (its heading, to drag it by). */
+    const tableOnSheet = (name, part = null) =>
       page.waitForFunction(
-        (n) => [...document.querySelectorAll('[data-seats]')].find((element) => element.textContent?.trim().startsWith(n) && element.getBoundingClientRect().width > 0),
+        (n, p) => {
+          const table = [...document.querySelectorAll('[data-seats]')].find(
+            (element) => element.querySelector('.sh-table-name')?.textContent?.trim().toLocaleLowerCase() === n.toLocaleLowerCase() && element.getBoundingClientRect().width > 0
+          )
+          return table && p ? table.querySelector(p) : table
+        },
         { timeout: 60_000 },
-        name
+        name,
+        part
       )
     /** Selects a text field's content and types over it, as a person does. */
     const typeInto = async (handle, text, delay = 95) => {
@@ -434,25 +495,62 @@ const main = async () => {
       await page.mouse.up()
     }
 
+    /** With CONTENT_VIDEO_DEBUG, a screenshot into the work folder: what a step looked like. */
+    const snap = async (label) => {
+      if (process.env.CONTENT_VIDEO_DEBUG) await page.screenshot({ path: path.join(work, `${label}.png`) })
+    }
+
     await page.goto(`${ORIGIN}/`, { waitUntil: 'networkidle0' })
     await page.mouse.move(VIEW.width * 0.62, VIEW.height * 0.55)
+
+    // Opening: YouTube's card (up before the first frame), then the site's. Each video keeps its
+    // own card, its fade and the beat after it, and drops the other's (`versions` below).
+    const OPENING_MS = 4200 * SPEED
+    const AFTER_OPENING_MS = 900
+    await card({ ...OPENING, notes: [...OPENING.notes, OPENING.youtubeNote] }, 0)
     const stopRecording = await startRecording(page, path.join(work, 'screen.mkv'))
-
-    // Opening card, then the site.
-    await card('Ինչպես կազմել հյուրերի ցուցակ', 'Իմ հյուրերը', 'Նստատեղերի ցուցանակ՝ մի քանի րոպեում', 2600 * SPEED)
+    await wait(OPENING_MS)
     await dropCard()
-    await wait(900)
+    await wait(AFTER_OPENING_MS)
+    await card(OPENING, OPENING_MS)
+    await dropCard()
+    await wait(AFTER_OPENING_MS)
+    /** The cues of the two opening cards and their fades, by index (`mark` counts from 1). */
+    const INTRO = { youtube: 1, youtubeOut: 2, site: 3, siteOut: 4 }
 
-    // 1. Choose a template.
+    // 1. The gallery, from the landing page's "all templates": scrolled down through the
+    // variety, then back up.
     await caption('1. Ընտրեք ձևանմուշը')
-    await clickOn(await byText('header nav a', 'Ձևանմուշներ'))
+    await clickOn(await byText('main a', 'Բոլոր ձևանմուշները'))
     await page.waitForFunction(() => location.pathname === '/templates')
     await wait(1400)
-    await scrollBy(520, 1600)
-    await wait(700)
-    await clickOn(await byText('main h2, main h3', 'Նուռ'))
+    await page.mouse.move(VIEW.width * 0.5, VIEW.height * 0.62, { steps: 18 })
+    await scrollBy(1300, 2600)
+    await wait(1000)
+    await scrollBy(1300, 2600)
+    await wait(1200)
+    await snap('1-gallery')
+
+    // 2. The shape: a few, every template redrawn in each, ending on the arch; then the template
+    // (which keeps the shape).
+    await caption('2. Ընտրեք թերթի ձևը')
+    for (const shape of SHAPES) {
+      await clickOn(await choice(shape), 300)
+      await wait(1900)
+    }
+    await snap('2-shapes')
+    await clickOn(await byText('main h2, main h3', TEMPLATE_NAME))
     await page.waitForFunction((id) => location.pathname === `/templates/${id}`, {}, TEMPLATE)
     await wait(1600)
+
+    // 3. What it prints: each kind on the template's page, ending on the seating board, which
+    // "use this template" then starts the list with.
+    await caption('3. Ընտրեք՝ ինչ տպել')
+    for (const kind of ['Հյուրերի ցուցակ', 'Սրահի հատակագիծ', 'Անվանաքարտեր', 'Նստատեղերի ցուցանակ']) {
+      await clickOn(await choice(kind), 300)
+      await wait(2000)
+    }
+    await snap('3-kinds')
     await clickOn(await byText('main a', 'Օգտագործել այս ձևանմուշը'))
     await page.waitForFunction(() => location.pathname.startsWith('/editor/draft'), { timeout: 120_000 })
     await page.waitForSelector('[data-seats]', { visible: true, timeout: 120_000 })
@@ -461,83 +559,93 @@ const main = async () => {
     if (banner) await banner.click()
     await wait(600)
 
-    // 2. What to print: the hall plan for a moment, then back to the seating board.
-    await caption('2. Ընտրեք՝ ինչ տպել')
-    await clickOn(await choice('Սրահի հատակագիծ'))
-    await wait(2200)
-    await clickOn(await choice('Նստատեղերի ցուցանակ'))
-    await wait(1600)
-
-    // 3. Guests: one added at a table, the heading written, one guest moved to another table.
-    await caption('3. Ավելացրեք հյուրերին և նստեցրեք')
+    // 4. Guests: one added at a table, one moved to another table.
+    await caption('4. Ավելացրեք հյուրերին և նստեցրեք')
     await clickOn(await step('Հյուրեր'))
     await wait(900)
+    // The arch's curve pushes the tables down: zoom out until the three dragged below show above
+    // the caption.
+    for (let i = 0; i < 6; i += 1) {
+      const box = await (await tableOnSheet('Սեղան 3')).boundingBox()
+      if (box && box.y + box.height < VIEW.height - 96) break
+      await clickOn(await byLabel('Փոքրացնել'), 250)
+      await wait(700)
+    }
     await typeInto(await page.waitForSelector('input[aria-label="Ավելացնել հյուր՝ Սեղան 1"]', { visible: true }), 'Սոֆի Մարտիրոսյան')
     await page.keyboard.press('Enter')
     await wait(1200)
     await dragTo(await nameOnSheet('Գագիկ Սարգսյան'), await tableOnSheet('Սեղան 3'))
     await wait(1600)
+    await snap('4-guests')
 
-    // 4. The look: another template, the couple's names, a table style.
-    await caption('4. Փոխեք ձևանմուշը, տեքստերը և գույները')
-    await clickOn(await step('Ձևանմուշ'))
-    await wait(800)
-    for (const template of ['Կեսգիշեր', 'Ծիրան']) {
-      await clickOn(await choice(template), 300)
-      await wait(1600)
-    }
+    // 5. Tables: two swapped by dragging one by its heading onto the other.
+    await caption('5. Դասավորեք սեղանները')
+    await dragTo(await tableOnSheet('Սեղան 1', '.sh-table-head'), await tableOnSheet('Սեղան 3'))
+    await wait(1600)
+    await dragTo(await tableOnSheet('Սեղան 2', '.sh-table-head'), await tableOnSheet('Սեղան 1'))
+    await wait(1600)
+    // Nothing left selected: its toolbar would sit under the page's corner buttons later.
+    await page.keyboard.press('Escape')
+    await snap('5-tables')
+
+    // 6. The texts and the table style (one that keeps the names on the dark ground).
+    await caption('6. Փոխեք տեքստերը և սեղանների ոճը')
     await clickOn(await step('Դիզայն'))
     await wait(800)
     await typeInto(await page.waitForSelector('input[placeholder="Վերնագիր"]', { visible: true }), 'Դավիթ և Մարիամ')
     await wait(900)
     await typeInto(await page.waitForSelector('input[placeholder="Ենթավերնագիր (ամսաթիվ, անուններ)"]', { visible: true }), '20 հունիսի 2027 · Երևան', 70)
     await wait(900)
-    await clickOn(await choice('Ժապավեն'))
-    await wait(1400)
+    await clickOn(await choice('Ընդգծված'))
+    await wait(1600)
+    await snap('6-look')
 
-    // 5. Paper: a bigger sheet, then everything fitted to it.
-    await caption('5. Ընտրեք թղթի չափը')
+    // 7. Paper: a bigger sheet.
+    await caption('7. Ընտրեք թղթի չափը')
     await clickOn(await step('Թուղթ'))
     await wait(800)
     await clickOn(await choice('A3'))
-    await wait(1500)
-    await clickOn(await byLabel('Տեղավորել էջում'))
-    await wait(1800)
+    await wait(1200)
+    // The whole page in view, so fitting it and going back read as changes to the page.
+    for (let i = 0; i < 6; i += 1) {
+      const bottom = await page.evaluate(() => document.querySelector('section[data-page]')?.getBoundingClientRect().bottom ?? 0)
+      if (bottom < VIEW.height - 96) break
+      await clickOn(await byLabel('Փոքրացնել'), 250)
+      await wait(600)
+    }
+    await wait(800)
 
-    // 6. Download.
-    await caption('6. Ներբեռնեք PDF')
+    // 8. The buttons at the page's top-right corner: fit to the page, then back to the
+    // template's sizes. The cursor rests on each until its hint shows.
+    await caption('8. Տեղավորեք էջում կամ վերականգնեք չափերը')
+    await clickOn(await byLabel('Տեղավորել էջում'), 1500)
+    await wait(2200)
+    await snap('8-fit')
+    await clickOn(await byLabel('Ձևանմուշի չափերը'), 1500)
+    await wait(2200)
+    await snap('8-reset')
+
+    // 9. Download.
+    await caption('9. Ներբեռնեք PDF')
     await clickOn(await byLabel('Ներբեռնել PDF'))
     await wait(2400 * SPEED)
+    await snap('9-download')
 
     // Closing card.
-    await caption('')
-    await card(DOMAIN, 'Իմ հյուրերը', 'Առանց գրանցման․ «Դասական» ձևանմուշով՝ անվճար', 3000 * SPEED)
+    await card({ title: SITE_URL, subtitle: 'Իմ հյուրերը', detail: 'Առանց գրանցման․ «Դասական» ձևանմուշով՝ անվճար', url: true }, 3000 * SPEED)
     await mark('')
     await wait(300)
     await stopRecording()
 
-    // The picture first, sped up (the screencast's WebM carries no duration), then music cut to its
-    // length, then both into the final file.
+    // Every step below works on the same timeline: the recording sped up and resampled to 30 fps
+    // (the screencast's WebM carries no duration), frames counted from 0.
     const screen = path.join(work, 'screen.mkv')
-    const silent = path.join(work, 'silent.mp4')
-    execFileSync(FFMPEG, [
-      '-y', '-loglevel', 'error', '-i', screen,
-      '-vf', `setpts=PTS/${SPEED},fps=${FPS},crop=${OUT.width}:${OUT.height}:0:0,format=yuv420p`,
-      '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-profile:v', 'high', '-an',
-      silent,
-    ])
-    const seconds = Number(execFileSync(FFPROBE, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', silent]).toString().trim())
-    if (!Number.isFinite(seconds) || seconds <= 0) throw new Error('could not read the duration of the recording')
-    const music = path.join(work, 'music.wav')
-    writeFileSync(music, musicWav(seconds))
-    mkdirSync(OUT_DIR, { recursive: true })
-    const mp4 = path.join(OUT_DIR, `${NAME}.mp4`)
-    execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', silent, '-i', music, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', mp4])
-    // The captions file: when each cue's grey first shows in the strip, on the same sped-up
-    // 30 fps timeline as the encoded picture.
+    const timeline = `setpts=PTS/${SPEED},fps=${FPS}`
+
+    // When each cue's grey first shows in the marker strip.
     const strip = execFileSync(FFMPEG, [
       '-loglevel', 'error', '-i', screen,
-      '-vf', `setpts=PTS/${SPEED},fps=${FPS},crop=${OUT.width}:${MARK_DEVICE_PX}:0:${OUT.height},scale=1:1:flags=area,format=gray`,
+      '-vf', `${timeline},crop=${OUT.width}:${MARK_DEVICE_PX}:0:${OUT.height},scale=1:1:flags=area,format=gray`,
       '-f', 'rawvideo', '-',
     ], { maxBuffer: 64 * 1024 * 1024 })
     if (process.env.CONTENT_VIDEO_DEBUG) {
@@ -547,6 +655,7 @@ const main = async () => {
       })
       console.log(runs.map((run) => `${run.frame}:${run.grey}`).join(' '))
     }
+    const total = strip.length
     const firstFrame = new Map()
     strip.forEach((raw, frame) => {
       // The decode expands video (16-235) range to 0-255; undo it to get the painted grey.
@@ -554,28 +663,85 @@ const main = async () => {
       const index = Math.round((grey - markGrey(0)) / MARK_STEP)
       if (index >= 1 && index <= cues.length && Math.abs(grey - markGrey(index)) <= 6 && !firstFrame.has(index)) firstFrame.set(index, frame)
     })
-    const timed = cues
-      .map((cue) => ({ ...cue, start: firstFrame.has(cue.index) ? firstFrame.get(cue.index) / FPS : null }))
-      .filter((cue) => cue.start !== null)
-    for (const [i, cue] of timed.entries()) cue.end = timed[i + 1]?.start ?? seconds
-    // A blank gap shown for a frame or two may go unseen; a caption or card never should.
-    const lost = cues.filter((cue) => cue.text && !firstFrame.has(cue.index))
-    if (lost.length) throw new Error(`captions not found in the recording: ${lost.map((cue) => cue.text).join(' | ')}`)
-    const stamp = (t) => {
-      const ms = Math.round(Math.min(Math.max(t, 0), seconds) * 1000)
-      const pad = (n, w = 2) => String(n).padStart(w, '0')
-      return `${pad(Math.floor(ms / 3_600_000))}:${pad(Math.floor(ms / 60_000) % 60)}:${pad(Math.floor(ms / 1000) % 60)}.${pad(ms % 1000, 3)}`
-    }
-    const vtt = ['WEBVTT', '', ...timed.filter((cue) => cue.text && cue.end > cue.start).flatMap((cue, index) => [String(index + 1), `${stamp(cue.start)} --> ${stamp(cue.end)}`, cue.text, ''])]
-    writeFileSync(path.join(OUT_DIR, `${NAME}.vtt`), vtt.join(String.fromCharCode(10)))
+    // A blank gap shown for a frame or two may go unseen; a caption or card never should, nor
+    // the fades the two videos are cut at.
+    const lost = cues.filter((cue) => (cue.text || Object.values(INTRO).includes(cue.index)) && !firstFrame.has(cue.index))
+    if (lost.length) throw new Error(`cues not found in the recording: ${lost.map((cue) => cue.text || `#${cue.index}`).join(' | ')}`)
+    const timed = cues.filter((cue) => firstFrame.has(cue.index)).map((cue) => ({ ...cue, from: firstFrame.get(cue.index) }))
+    for (const [i, cue] of timed.entries()) cue.to = timed[i + 1]?.from ?? total
 
-    // The poster: the sheet restyled and its texts typed, a beat before the step ends (a fixed
-    // fraction could land on a template still loading its fonts).
-    const design = timed.find((cue) => cue.text.startsWith(POSTER_CUE))
-    const posterAt = design ? Math.max(design.start, design.end - 1) : seconds * 0.55
-    execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-ss', posterAt.toFixed(2), '-i', mp4, '-frames:v', '1', '-q:v', '2', path.join(OUT_DIR, `${NAME}.jpg`)])
-    console.log(`video: ${mp4} (${seconds.toFixed(1)} s, ${Math.round(statSync(mp4).size / 1024)} KB)`)
-    console.log(`put durationSeconds: ${Math.round(seconds)} in the guide's video field`)
+    // The two videos as frame ranges of that timeline. YouTube's: its card, fade and beat, then
+    // straight to the frame the site's card's beat ends on (the same page, the cursor not moved).
+    // The site's: from its own card on.
+    const at = (index) => firstFrame.get(index)
+    const afterIntro = at(INTRO.siteOut) + (at(INTRO.site) - at(INTRO.youtubeOut))
+    // The site serves its file itself, so it is encoded lighter; YouTube re-encodes what it gets,
+    // so it is given the best.
+    const versions = [
+      { label: 'site', dir: OUT_DIR, crf: 23, ranges: [[at(INTRO.site), total]] },
+      { label: 'YouTube', dir: YOUTUBE_DIR, crf: 18, ranges: [[at(INTRO.youtube), at(INTRO.site)], [afterIntro, total]] },
+    ]
+
+    const pad = (n, w = 2) => String(n).padStart(w, '0')
+    for (const version of versions) {
+      const { dir, ranges } = version
+      mkdirSync(dir, { recursive: true })
+      // The picture, cut and joined in one pass from the recording.
+      const cut = ranges.map(([from, to], i) => `[s${i}]trim=start_frame=${from}:end_frame=${to},setpts=PTS-STARTPTS[p${i}]`)
+      const filter = [
+        `[0:v]${timeline},crop=${OUT.width}:${OUT.height}:0:0,split=${ranges.length}${ranges.map((_, i) => `[s${i}]`).join('')}`,
+        ...cut,
+        `${ranges.map((_, i) => `[p${i}]`).join('')}concat=n=${ranges.length}:v=1:a=0,format=yuv420p[v]`,
+      ].join(';')
+      const silent = path.join(work, `silent-${version.label}.mp4`)
+      execFileSync(FFMPEG, [
+        '-y', '-loglevel', 'error', '-i', screen, '-filter_complex', filter, '-map', '[v]',
+        '-c:v', 'libx264', '-preset', 'slow', '-crf', String(version.crf), '-profile:v', 'high', '-an',
+        silent,
+      ])
+      const seconds = Number(execFileSync(FFPROBE, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', silent]).toString().trim())
+      if (!Number.isFinite(seconds) || seconds <= 0) throw new Error('could not read the duration of the recording')
+      // Music cut to its length, then both into the final file.
+      const music = path.join(work, `music-${version.label}.wav`)
+      writeFileSync(music, musicWav(seconds))
+      const mp4 = path.join(dir, `${NAME}.mp4`)
+      execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', silent, '-i', music, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', mp4])
+
+      // The captions, moved onto this video's time: each cue's part inside each range kept.
+      const shown = []
+      let offset = 0
+      for (const [from, to] of ranges) {
+        for (const cue of timed) {
+          if (cue.to <= from || cue.from >= to) continue
+          shown.push({ text: cue.text, start: (offset + Math.max(cue.from, from) - from) / FPS, end: (offset + Math.min(cue.to, to) - from) / FPS })
+        }
+        offset += to - from
+      }
+      const captions = shown.filter((cue) => cue.text && cue.end > cue.start)
+      const stamp = (t) => {
+        const ms = Math.round(Math.min(Math.max(t, 0), seconds) * 1000)
+        return `${pad(Math.floor(ms / 3_600_000))}:${pad(Math.floor(ms / 60_000) % 60)}:${pad(Math.floor(ms / 1000) % 60)}.${pad(ms % 1000, 3)}`
+      }
+      const vtt = ['WEBVTT', '', ...captions.flatMap((cue, index) => [String(index + 1), `${stamp(cue.start)} --> ${stamp(cue.end)}`, cue.text, ''])]
+      writeFileSync(path.join(dir, `${NAME}.vtt`), vtt.join(String.fromCharCode(10)))
+
+      // The poster: the sheet restyled and its texts typed, just before the step ends, once its
+      // last click has landed (a fixed fraction could land on a template still loading its fonts).
+      const design = captions.find((cue) => cue.text.startsWith(POSTER_CUE))
+      const posterAt = design ? Math.max(design.start, design.end - 0.3) : seconds * 0.55
+      execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-ss', posterAt.toFixed(2), '-i', mp4, '-frames:v', '1', '-q:v', '2', path.join(dir, `${NAME}.jpg`)])
+
+      console.log(`${version.label}: ${mp4} (${seconds.toFixed(1)} s, ${Math.round(statSync(mp4).size / 1024)} KB)`)
+      if (dir === OUT_DIR) console.log(`  put durationSeconds: ${Math.round(seconds)} in the guide's video field`)
+      else {
+        // YouTube's chapters: the opening from 0:00, then each numbered step.
+        const clock = (t) => `${pad(Math.floor(t / 60))}:${pad(Math.floor(t % 60))}`
+        console.log('  chapters:')
+        for (const cue of captions.filter((item, index) => index === 0 || /^\d+\./.test(item.text))) {
+          console.log(`    ${clock(cue === captions[0] ? 0 : cue.start)} ${cue.text.split(String.fromCharCode(10))[0]}`)
+        }
+      }
+    }
   } catch (error) {
     // What was on screen when it failed, beside the kept recording.
     const shot = path.join(work, 'failed.png')

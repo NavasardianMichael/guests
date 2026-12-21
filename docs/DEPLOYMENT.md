@@ -194,8 +194,14 @@ is the whole release.
 - `pnpm content:video` (web + API running, ffmpeg on the PATH) records the tutorial in the
   real app, adds music synthesised by `scripts/content/video/music.mjs` (original, so no
   licence or Content ID claim), and writes the MP4, its poster and a WebVTT captions file
-  timed from the recording itself. Rerun it when the editor changes visibly, then update
-  the guide's `video.durationSeconds` from its output.
+  timed from the recording itself. One take makes two videos that differ only in the opening
+  card: the site's in `public/content/video/` (committed), and YouTube's, whose card adds
+  that the link is in the comment, in `out/youtube/` (not committed; uploaded by hand as
+  `docs/youtube/<name>.md` says, with the chapter times the run prints). Rerun it when the
+  templates gallery, a template's page or the editor changes visibly, then update the
+  guide's `video.durationSeconds` from its output and the sheet's chapters.
+  `CONTENT_VIDEO_DEBUG=1` logs each step and screenshots it into the work folder,
+  `CONTENT_VIDEO_KEEP=1` keeps that folder.
 
 ## Ports
 
