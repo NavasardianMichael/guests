@@ -22,6 +22,7 @@ import { ErrorState } from '@components/ui/ErrorState'
 import { CanvasZoomControl } from './canvas/CanvasZoomControl'
 import { EditorCanvas } from './canvas/EditorCanvas'
 import { EditorBottomBar } from './EditorBottomBar'
+import { EditorNextButton } from './EditorNextButton'
 import { EditorSidebar } from './EditorSidebar'
 import { EditorSteps } from './EditorSteps'
 import { EditorTopBar } from './EditorTopBar'
@@ -285,6 +286,7 @@ export const EditorShell: FC<Props> = ({ listId }) => {
             onFitZoomChange={setFitZoom}
           />
           {compact && <CanvasZoomControl zoom={zoom} fitZoom={fitZoom} onZoomChange={setZoom} />}
+          <EditorNextButton />
         </div>
       </div>
       <EditorBottomBar onPreview={openPreview} />

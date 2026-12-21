@@ -810,7 +810,7 @@ export const useCanvasInteraction = ({ layout, scale, sheetRef }: Options) => {
   )
 
   const onBlockPointerDown = (event: ReactPointerEvent, block: SheetBlock) => {
-    if (event.button !== 0 || (event.target as HTMLElement).closest('input')) return
+    if (event.button !== 0 || (event.target as HTMLElement).closest('input, textarea')) return
     event.stopPropagation()
     const store = useListEditorStoreBase.getState()
     if (event.shiftKey || event.ctrlKey || event.metaKey) {
@@ -855,7 +855,7 @@ export const useCanvasInteraction = ({ layout, scale, sheetRef }: Options) => {
   }
 
   const onNamePointerDown = (event: ReactPointerEvent, guestId: string) => {
-    if (event.button !== 0 || (event.target as HTMLElement).closest('input')) return
+    if (event.button !== 0 || (event.target as HTMLElement).closest('input, textarea')) return
     event.stopPropagation()
     const store = useListEditorStoreBase.getState()
     if (event.shiftKey || event.ctrlKey || event.metaKey) {

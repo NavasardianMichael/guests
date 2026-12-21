@@ -1,6 +1,6 @@
 'use client'
 
-import { type FC, useEffect, useRef } from 'react'
+import { type FC, useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { useListEditorStoreBase } from '@store/lists/single/store'
 import type { ListDocument } from '@store/lists/single/types'
@@ -30,12 +30,15 @@ type Props = {
 }
 
 /**
- * A text opened on the sheet: one line, typed straight into the document (the sheet re-flows
- * as it grows). Enter or leaving the field keeps it; Escape puts back what was there.
+ * A text opened on the sheet, typed straight into the document (the sheet re-flows as it grows).
+ * It wraps as the sheet prints it — at spaces, and an overlong word between letters
+ * (`wrapText`), in the text's own font and width — and grows a line at a time, so opening a long
+ * name does not squeeze it onto one line. The text itself stays one line: Enter or leaving the
+ * field keeps it, a pasted line break becomes a space, and Escape puts back what was there.
  */
 export const InlineEditor: FC<Props> = ({ target, caret, onDone }) => {
   const t = useTranslations('Editor.canvas')
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const value = useListEditorStoreBase((state) => (state.doc ? targetText(state.doc, target) : ''))
   const initial = useRef(value)
 
@@ -51,19 +54,32 @@ export const InlineEditor: FC<Props> = ({ target, caret, onDone }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // As tall as its wrapped lines, measured before paint so no line flashes cut off.
+  useLayoutEffect(() => {
+    const input = inputRef.current
+    if (!input) return
+    input.style.height = '0'
+    input.style.height = `${input.scrollHeight}px`
+  }, [value])
+
   return (
-    <input
+    <textarea
       ref={inputRef}
       className='sh-inline-input'
+      rows={1}
       value={value}
       maxLength={target.kind === 'item' ? 60 : target.kind === 'guest' || target.kind === 'table' ? 120 : 200}
       aria-label={t(`edit.${target.kind}`)}
-      onChange={(event) => writeTarget(target, event.target.value)}
+      onChange={(event) => writeTarget(target, event.target.value.replace(/[\r\n]+/g, ' '))}
       onPointerDown={(event) => event.stopPropagation()}
       onBlur={onDone}
       onKeyDown={(event) => {
         event.stopPropagation()
-        if (event.key === 'Enter') onDone()
+        if (event.key === 'Enter') {
+          // Never a line break: the text is one line, wrapped only as it prints.
+          event.preventDefault()
+          onDone()
+        }
         if (event.key === 'Escape') {
           writeTarget(target, initial.current)
           onDone()

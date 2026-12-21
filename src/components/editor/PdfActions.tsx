@@ -22,9 +22,11 @@ import { flushSave } from './useAutosave'
 type Props = {
   /** The word beside the icon at every width; the editor's top bar hides it on phones. */
   label?: boolean
+  /** The button pinned at the editor's corner is the large one (`EditorNextButton`). */
+  size?: 'middle' | 'large'
 }
 
-export const PdfActions: FC<Props> = ({ label = false }) => {
+export const PdfActions: FC<Props> = ({ label = false, size }) => {
   const t = useTranslations('Editor.download')
   const tErrors = useTranslations('Errors')
   const { message } = App.useApp()
@@ -47,7 +49,7 @@ export const PdfActions: FC<Props> = ({ label = false }) => {
   }
 
   return (
-    <Button type='primary' icon={<DownloadOutlined />} loading={isWorking} onClick={() => void download()} aria-label={t('button')}>
+    <Button type='primary' size={size} icon={<DownloadOutlined />} loading={isWorking} onClick={() => void download()} aria-label={t('button')}>
       <span className={label ? undefined : 'hidden sm:inline'}>{t('button')}</span>
     </Button>
   )

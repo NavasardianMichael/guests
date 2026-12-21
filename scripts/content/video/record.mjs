@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * `pnpm content:video` — records the tutorial video from the real app: the templates gallery
- * scrolled through and redrawn in a few shapes (ending on the arch), a template's page and each
- * thing it prints, then the editor — a guest added and seated at another table, tables swapped,
+ * (opened from the landing page's first screen) scrolled through and redrawn in a few shapes
+ * (ending on the arch), a template's page and each thing it prints, then the editor — a guest added and seated at another table, tables swapped,
  * the texts and table style, the paper, "fit to the page" and back to the template's sizes, the
  * PDF.
  *
@@ -427,6 +427,73 @@ const main = async () => {
       }
     }
 
+    /** The canvas zoom, as the top bar's percentage reads it ("Մասշտաբ՝ 60%, …"). */
+    const zoomLevel = async () => {
+      const label = await page.$eval('[aria-label^="Մասշտաբ՝"]', (element) => element.getAttribute('aria-label') ?? '')
+      const percent = Number(/(\d+)%/.exec(label)?.[1])
+      if (!Number.isFinite(percent)) throw new Error(`zoom not readable: ${label}`)
+      return percent / 100
+    }
+    /**
+     * Zooms the canvas out so `bottomOf()` (a screen y) lies above the caption, in one go: the
+     * level is worked out from where it is now (the sheet scales from the first page's top, which
+     * stays put), then the cursor glides to "zoom out" once and presses it that many times in a
+     * quick run, as a person does. A second run only if the estimate fell short.
+     */
+    const zoomToShow = async (bottomOf) => {
+      const limit = VIEW.height - 96
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        // Read once the sheet has stopped changing (a new paper re-lays it out for a moment).
+        let bottom = await bottomOf()
+        for (let i = 0; i < 30; i += 1) {
+          await wait(100)
+          const next = await bottomOf()
+          if (Math.abs(next - bottom) < 1) break
+          bottom = next
+        }
+        if (bottom < limit) return
+        const top = await page.evaluate(() => document.querySelector('section[data-page]')?.getBoundingClientRect().top ?? 0)
+        const zoom = await zoomLevel()
+        // The largest tenth that fits; each press goes down to the next tenth (stepZoom).
+        // Aimed a little short of the limit, so the estimate never needs a second run.
+        const target = Math.max(0.3, Math.floor(((zoom * (limit - 24 - top)) / (bottom - top)) * 10) / 10)
+        // Already as far out as the editor goes (30%): the edge may sit behind the caption.
+        if (target >= zoom) return
+        if (process.env.CONTENT_VIDEO_DEBUG) console.log(`    zoom ${zoom} → ${target} (attempt ${attempt + 1})`)
+        const presses = Math.max(1, Math.ceil(zoom * 10 - 1e-6) - Math.round(target * 10))
+        const button = await byLabel('Փոքրացնել')
+        await clickOn(button, 250)
+        const box = await button.boundingBox()
+        for (let i = 1; i < presses; i += 1) {
+          await wait(140)
+          await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+        }
+        await wait(1000)
+      }
+    }
+    /**
+     * The editor's button pinned at the bottom-right corner, by its text or label: the one nearest
+     * that corner, as the panel's foot and the top bar have the same buttons.
+     */
+    const cornerButton = async (text) => {
+      await page.waitForFunction(
+        (t) => [...document.querySelectorAll('button')].some((b) => (b.textContent?.trim() === t || b.getAttribute('aria-label') === t) && b.getBoundingClientRect().width > 0),
+        { timeout: 60_000 },
+        text
+      )
+      const handles = await page.$$('button')
+      let best = null
+      let reach = -Infinity
+      for (const handle of handles) {
+        const matches = await handle.evaluate((b, t) => b.textContent?.trim() === t || b.getAttribute('aria-label') === t, text)
+        const box = matches ? await handle.boundingBox() : null
+        if (box && box.width > 0 && box.x + box.y > reach) {
+          reach = box.x + box.y
+          best = handle
+        }
+      }
+      return best
+    }
     /** One of the editor's steps, by its label (the step bar's buttons read "2Ձևանմուշ"). */
     const step = (label) =>
       page.waitForFunction(
@@ -518,10 +585,10 @@ const main = async () => {
     /** The cues of the two opening cards and their fades, by index (`mark` counts from 1). */
     const INTRO = { youtube: 1, youtubeOut: 2, site: 3, siteOut: 4 }
 
-    // 1. The gallery, from the landing page's "all templates": scrolled down through the
-    // variety, then back up.
+    // 1. The gallery, from the landing page's first screen ("see the templates", no scrolling
+    // there): scrolled down through the variety, then back up.
     await caption('1. Ընտրեք ձևանմուշը')
-    await clickOn(await byText('main a', 'Բոլոր ձևանմուշները'))
+    await clickOn(await byText('main a', 'Դիտել ձևանմուշները'))
     await page.waitForFunction(() => location.pathname === '/templates')
     await wait(1400)
     await page.mouse.move(VIEW.width * 0.5, VIEW.height * 0.62, { steps: 18 })
@@ -563,14 +630,12 @@ const main = async () => {
     await caption('4. Ավելացրեք հյուրերին և նստեցրեք')
     await clickOn(await step('Հյուրեր'))
     await wait(900)
-    // The arch's curve pushes the tables down: zoom out until the three dragged below show above
+    // The arch's curve pushes the tables down: zoomed out so the three dragged below show above
     // the caption.
-    for (let i = 0; i < 6; i += 1) {
+    await zoomToShow(async () => {
       const box = await (await tableOnSheet('Սեղան 3')).boundingBox()
-      if (box && box.y + box.height < VIEW.height - 96) break
-      await clickOn(await byLabel('Փոքրացնել'), 250)
-      await wait(700)
-    }
+      return box ? box.y + box.height : 0
+    })
     await typeInto(await page.waitForSelector('input[aria-label="Ավելացնել հյուր՝ Սեղան 1"]', { visible: true }), 'Սոֆի Մարտիրոսյան')
     await page.keyboard.press('Enter')
     await wait(1200)
@@ -580,6 +645,8 @@ const main = async () => {
 
     // 5. Tables: two swapped by dragging one by its heading onto the other.
     await caption('5. Դասավորեք սեղանները')
+    await clickOn(await cornerButton('Հաջորդը՝ Դասավորություն'), 600)
+    await wait(1200)
     await dragTo(await tableOnSheet('Սեղան 1', '.sh-table-head'), await tableOnSheet('Սեղան 3'))
     await wait(1600)
     await dragTo(await tableOnSheet('Սեղան 2', '.sh-table-head'), await tableOnSheet('Սեղան 1'))
@@ -607,13 +674,7 @@ const main = async () => {
     await clickOn(await choice('A3'))
     await wait(1200)
     // The whole page in view, so fitting it and going back read as changes to the page.
-    for (let i = 0; i < 6; i += 1) {
-      const bottom = await page.evaluate(() => document.querySelector('section[data-page]')?.getBoundingClientRect().bottom ?? 0)
-      if (bottom < VIEW.height - 96) break
-      await clickOn(await byLabel('Փոքրացնել'), 250)
-      await wait(600)
-    }
-    await wait(800)
+    await zoomToShow(() => page.evaluate(() => document.querySelector('section[data-page]')?.getBoundingClientRect().bottom ?? 0))
 
     // 8. The buttons at the page's top-right corner: fit to the page, then back to the
     // template's sizes. The cursor rests on each until its hint shows.
@@ -627,7 +688,7 @@ const main = async () => {
 
     // 9. Download.
     await caption('9. Ներբեռնեք PDF')
-    await clickOn(await byLabel('Ներբեռնել PDF'))
+    await clickOn(await cornerButton('Ներբեռնել PDF'), 600)
     await wait(2400 * SPEED)
     await snap('9-download')
 

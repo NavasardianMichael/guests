@@ -70,12 +70,15 @@ const DownloadOption: FC<OptionProps> = ({ name, price, items, preview, featured
 const WRAPPING: CSSProperties = { height: 'auto', minHeight: 42, whiteSpace: 'normal', paddingBlock: 8 }
 
 /**
- * The checkout's body scrolls inside the dialog, which stays within the screen (title kept in
- * view), rather than the whole page scrolling. The few pixels of inline padding, taken back by
- * the margin, keep the featured card's outside ring from being clipped by the scroll box.
+ * The checkout's dialog is at most 98% of the screen's height, its title kept in view, and its
+ * body scrolls in the room left rather than the whole page scrolling. The few pixels of inline
+ * padding, taken back by the margin, keep the featured card's outside ring from being clipped by
+ * the scroll box.
  */
+const SCROLLING_DIALOG: CSSProperties = { maxHeight: '98vh', display: 'flex', flexDirection: 'column' }
 const SCROLLING_BODY: CSSProperties = {
-  maxHeight: 'calc(100dvh - 60px)',
+  flex: '1 1 auto',
+  minHeight: 0,
   overflowY: 'auto',
   overscrollBehavior: 'contain',
   marginInline: -4,
@@ -255,7 +258,7 @@ export const CheckoutModal: FC = () => {
         centered
         title={t('checkoutTitle')}
         destroyOnHidden
-        styles={{ body: SCROLLING_BODY }}
+        styles={{ container: SCROLLING_DIALOG, body: SCROLLING_BODY }}
       >
         <p className='mt-0 mb-4 text-sm text-muted'>{t('checkoutLead', { days: PASS_DAYS })}</p>
         <div className={cn('grid gap-4', showFree && 'md:grid-cols-2')}>
