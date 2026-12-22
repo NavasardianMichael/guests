@@ -1,8 +1,33 @@
 import type { PlanArrangement, VenueKind } from '@store/lists/single/types'
 import type { ShapeRegion } from '@helpers/sheetShape'
 
-/** A table or hall item to set out, mm; `venue` names a hall item's kind. */
-export type HallItem = { id: string; w: number; h: number; venue?: VenueKind }
+/**
+ * A table or hall item to set out, mm; `venue` names a hall item's kind. `round`: a round table,
+ * a circle (its chairs included) in its square box, kept clear of others as a circle.
+ */
+export type HallItem = { id: string; w: number; h: number; venue?: VenueKind; round?: boolean }
+
+type Shape = { x: number; y: number; w: number; h: number; round?: boolean }
+
+/**
+ * Whether two blocks are at least `gap` apart, by their real outlines: a round table is the
+ * circle in its box, so two of them on a ring may let their boxes' corners meet across the
+ * diagonal, as the tables themselves do not.
+ */
+const apart = (a: Shape, b: Shape, gap: number): boolean => {
+  if (a.round || b.round) {
+    const [circle, other] = a.round ? [a, b] : [b, a]
+    const r = circle.w / 2
+    const cx = circle.x + r
+    const cy = circle.y + circle.h / 2
+    if (other.round) return Math.hypot(cx - (other.x + other.w / 2), cy - (other.y + other.h / 2)) >= r + other.w / 2 + gap - 0.01
+    // The circle against a box: from its centre to the box's nearest point.
+    const nx = Math.min(Math.max(cx, other.x), other.x + other.w)
+    const ny = Math.min(Math.max(cy, other.y), other.y + other.h)
+    return Math.hypot(cx - nx, cy - ny) >= r + gap - 0.01
+  }
+  return a.x >= b.x + b.w + gap - 0.01 || b.x >= a.x + a.w + gap - 0.01 || a.y >= b.y + b.h + gap - 0.01 || b.y >= a.y + a.h + gap - 0.01
+}
 
 /** The room the hall is set out in (the body of the first page), mm, and the space kept between blocks. */
 export type HallRoom = { x: number; y: number; w: number; h: number; gap: number; region: ShapeRegion | null }
@@ -117,13 +142,41 @@ export const arrangeHall = (
     const inner = { rx: floorW / 2 + gap + cellW / 2, ry: floorH / 2 + gap + cellH / 2 }
     const outer = { rx: Math.max(inner.rx, room.w / 2 - cellW / 2), ry: Math.max(inner.ry, innerH / 2 - cellH / 2) }
     const fits = (rx: number, ry: number) => Math.max(1, Math.floor(perimeter(rx, ry) / step))
-    let rings: { rx: number; ry: number }[] = []
+    type Ring = { rx: number; ry: number }
+    /** The tables' centres on `set`, shared out by each ring's length. */
+    const spotsOn = (set: Ring[]): Spot[] => {
+      const capacity = set.map((ring) => fits(ring.rx, ring.ry))
+      const all = capacity.reduce((sum, n) => sum + n, 0)
+      let left = seats.length
+      return set.flatMap((ring, k) => {
+        const count = k === set.length - 1 ? left : Math.min(left, Math.round((seats.length * capacity[k]) / all))
+        left -= count
+        return aroundEllipse(cx, cy, ring.rx, ring.ry, count)
+      })
+    }
+    // The length round a ring is not the room between two tables on it: across the diagonals
+    // blocks meet sooner, and the inner ring can reach the dance floor's corners. A set of rings
+    // is taken only when every table on it is clear of the others, the floor, the stage and the
+    // entrance by their real outlines (`apart`: a round table as a circle) — so a bigger hall is
+    // the same hall, larger, never one with tables on top of each other, and no wider than its
+    // tables need ("fit to the page" grows the letters until the hall meets the walls).
+    const fixed: Shape[] = items.flatMap((item) => {
+      const at = placed.get(item.id)
+      return at ? [{ ...at, w: item.w, h: item.h }] : []
+    })
+    const clear = (spots: Spot[]): boolean => {
+      const shapes: Shape[] = spots.map((spot, i) => {
+        const item = seats[i]
+        return { x: spot.x - item.w / 2, y: spot.y - item.h / 2, w: item.w, h: item.h, round: item.round }
+      })
+      return shapes.every((a, i) => fixed.every((b) => apart(a, b, gap)) && shapes.slice(i + 1).every((b) => apart(a, b, gap)))
+    }
+    let rings: Ring[] = []
     if (seats.length) {
       // One ring, as close to the floor as seats them all.
-      for (let t = 0; t <= 1.0001 && !rings.length; t += 0.05) {
-        const rx = inner.rx + (outer.rx - inner.rx) * t
-        const ry = inner.ry + (outer.ry - inner.ry) * t
-        if (fits(rx, ry) >= seats.length) rings = [{ rx, ry }]
+      for (let t = 0; t <= 1.0001 && !rings.length; t += 0.025) {
+        const ring = { rx: inner.rx + (outer.rx - inner.rx) * t, ry: inner.ry + (outer.ry - inner.ry) * t }
+        if (fits(ring.rx, ring.ry) >= seats.length && clear(spotsOn([ring]))) rings = [ring]
       }
       // Or more, from the floor to the walls, as many as it takes.
       for (let count = 2; !rings.length && count <= 6; count += 1) {
@@ -131,19 +184,11 @@ export const arrangeHall = (
           rx: inner.rx + ((outer.rx - inner.rx) * k) / (count - 1),
           ry: inner.ry + ((outer.ry - inner.ry) * k) / (count - 1),
         }))
-        if (set.reduce((sum, ring) => sum + fits(ring.rx, ring.ry), 0) >= seats.length || count === 6) rings = set
+        const enough = set.reduce((sum, ring) => sum + fits(ring.rx, ring.ry), 0) >= seats.length
+        if ((enough && clear(spotsOn(set))) || count === 6) rings = set
       }
     }
-    // The tables shared out by each ring's length.
-    const capacity = rings.map((ring) => fits(ring.rx, ring.ry))
-    const all = capacity.reduce((sum, n) => sum + n, 0)
-    let left = seats.length
-    let index = 0
-    rings.forEach((ring, k) => {
-      const count = k === rings.length - 1 ? left : Math.min(left, Math.round((seats.length * capacity[k]) / all))
-      for (const spot of aroundEllipse(cx, cy, ring.rx, ring.ry, count)) centreOn(seats[index++], spot.x, spot.y)
-      left -= count
-    })
+    spotsOn(rings).forEach((spot, index) => centreOn(seats[index], spot.x, spot.y))
   } else if (arrangement === 'sides') {
     besideFloor(seats, innerTop, innerH)
   } else if (arrangement === 'head') {
@@ -278,17 +323,15 @@ export const arrangeHall = (
   }
 
   // Across the room's edge, outside the outline, or on top of another: not set out in full.
-  const boxes = items.flatMap((item) => {
+  const boxes: Shape[] = items.flatMap((item) => {
     const at = placed.get(item.id)
-    return at ? [{ ...at, w: item.w, h: item.h }] : []
+    return at ? [{ ...at, w: item.w, h: item.h, round: item.round }] : []
   })
   const outside = boxes.some((box) => {
     if (box.x < room.x - 0.01 || box.y < top - 0.01 || box.x + box.w > room.x + room.w + 0.01 || box.y + box.h > bottom + 0.01) return true
     const span = room.region?.span(box.y, box.y + box.h)
     return room.region ? !span || box.x < span[0] - 0.01 || box.x + box.w > span[1] + 0.01 : false
   })
-  const crossing = boxes.some((a, i) =>
-    boxes.slice(i + 1).some((b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01)
-  )
+  const crossing = boxes.some((a, i) => boxes.slice(i + 1).some((b) => !apart(a, b, 0)))
   return { placed, overflow: outside || crossing || squeezed }
 }

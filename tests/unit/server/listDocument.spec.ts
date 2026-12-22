@@ -73,7 +73,7 @@ describe('coerceDesign', () => {
     })
     expect(design.templateId).toBe('memorial')
     expect(design.kind).toBe('seating')
-    expect(design.paper).toMatchObject({ width: 50, height: 1189, margin: 0 })
+    expect(design.paper).toMatchObject({ width: 50, height: 3000, margin: 0 })
     expect(design.palette).toMatchObject({ background: '#ffffff', accent: '#abcdef' })
     expect(design.type.name).toMatchObject({ font: 'ghea-grapalat', size: 120, color: '#123456' })
     expect(design.layout.columns).toBe(12)

@@ -191,8 +191,9 @@ is the whole release.
   example without rerunning it, or let it run onto a second page, and the content tests fail —
   the pipeline never ships a stale picture. After restyling a template in `sheet.css`, rerun it
   with `--force` (CSS is not in the fingerprint).
-- `pnpm content:video` (web + API running, ffmpeg on the PATH) records the tutorial in the
-  real app, adds music synthesised by `scripts/content/video/music.mjs` (original, so no
+- `pnpm content:video [name…]` (web + API running, ffmpeg on the PATH) records the tutorials
+  in the real app — every scenario in `scripts/content/video/scenarios/` (one file per video,
+  named as its guide), or only those named — adds music synthesised by `scripts/content/video/music.mjs` (original, so no
   licence or Content ID claim), and writes the MP4, its poster and a WebVTT captions file
   timed from the recording itself. One take makes two videos that differ only in the opening
   card: the site's in `public/content/video/` (committed), and YouTube's, whose card adds
@@ -201,7 +202,7 @@ is the whole release.
   templates gallery, a template's page or the editor changes visibly, then update the
   guide's `video.durationSeconds` from its output and the sheet's chapters.
   `CONTENT_VIDEO_DEBUG=1` logs each step and screenshots it into the work folder,
-  `CONTENT_VIDEO_KEEP=1` keeps that folder.
+  `CONTENT_VIDEO_KEEP=1` keeps that folder. Making a new video, step by step: `docs/youtube/README.md`.
 
 ## Ports
 

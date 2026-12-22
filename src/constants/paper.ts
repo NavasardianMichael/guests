@@ -16,10 +16,13 @@ export const PAPER_SIZES: Record<Exclude<PaperFormat, 'custom'>, { width: number
   letter: { width: 215.9, height: 279.4 },
 }
 
-/** What a custom size and a margin may be, in mm: a business card up to an A0 poster. */
+/**
+ * What a custom size and a margin may be, in mm: a business card up to a large-format print
+ * (a hall plan or an entrance board on a roll, past A0's 1189). Checked: Chrome prints a 3000 mm `@page` as one exact page.
+ */
 export const PAPER_LIMITS = {
   minSide: 50,
-  maxSide: 1189,
+  maxSide: 3000,
   minMargin: 0,
   maxMargin: 60,
 } as const

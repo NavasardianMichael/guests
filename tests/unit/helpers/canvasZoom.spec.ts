@@ -13,6 +13,12 @@ describe('stepZoom', () => {
     expect(stepZoom(0.7, 1)).toBe(0.8)
   })
 
+  it('zooms out, never in, from a fitted zoom below a third (a large custom paper)', () => {
+    expect(stepZoom(0.23, -1)).toBe(0.2)
+    expect(stepZoom(0.2, -1)).toBe(0.1)
+    expect(stepZoom(0.1, -1)).toBe(ZOOM_MIN)
+  })
+
   it('stops at the bounds', () => {
     expect(stepZoom(ZOOM_MAX, 1)).toBe(ZOOM_MAX)
     expect(stepZoom(ZOOM_MIN, -1)).toBe(ZOOM_MIN)

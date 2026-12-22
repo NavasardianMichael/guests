@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 /**
- * `pnpm content:video` — records the tutorial video from the real app: the templates gallery
- * (opened from the landing page's first screen) scrolled through and redrawn in a few shapes
- * (ending on the arch), a template's page and each thing it prints, then the editor — a guest added and seated at another table, tables swapped,
- * the texts and table style, the paper, "fit to the page" and back to the template's sizes, the
- * PDF.
+ * `pnpm content:video [name…]` — records the tutorial videos from the real app, each one a
+ * scenario in `scenarios/<name>.mjs` (no name: all of them). A scenario is the steps between the
+ * opening card and the closing one: it clicks, types and drags through the app with the helpers
+ * here, and puts up a numbered caption for each step.
+ * - `inchpes-kazmel-hyureri-tsutsak`: a guest list and seating board, from the gallery to the PDF;
+ * - `srahi-hatakagits`: a hall plan — arrangements, tables added and adjusted, guests in the panel
+ *   and the spreadsheet, large paper.
+ * A new video, step by step: `docs/youtube/README.md`.
  *
  * Needs the web and the API running (`pnpm dev`) and ffmpeg on the PATH (or FFMPEG). Uses the
  * API's Puppeteer. The captions, the title cards and the visible cursor are injected into the
@@ -14,25 +17,24 @@
  * One recording, two videos, differing only in the opening card: the YouTube one adds "the
  * site's link is in the comment" (the channel cannot link from the description yet). Both cards
  * are recorded one after the other; each video keeps its own and drops the other.
- * - the site's: `public/content/video/<NAME>.{mp4,jpg,vtt}` (shipped, embedded in the guide);
- * - YouTube's: `out/youtube/<NAME>.{mp4,jpg,vtt}` (not committed; the upload sheet is
- *   `docs/youtube/<NAME>.md`).
+ * - the site's: `public/content/video/<name>.{mp4,jpg,vtt}` (shipped, embedded in the guide);
+ * - YouTube's: `out/youtube/<name>.{mp4,jpg,vtt}` (not committed; the upload sheet is
+ *   `docs/youtube/<name>.md`).
  * MP4s are H.264 + AAC, 1920×1080, faststart; captions are timed as recorded. Prints the
  * duration for the guide's `video` field (`src/content/guides`) and YouTube's chapter times.
  */
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { musicWav } from './music.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const ORIGIN = (process.env.CONTENT_VIDEO_ORIGIN ?? 'http://localhost:7010').replace(/\/+$/, '')
 const FFMPEG = process.env.FFMPEG ?? 'ffmpeg'
 const FFPROBE = process.env.FFPROBE ?? 'ffprobe'
-const NAME = 'inchpes-kazmel-hyureri-tsutsak'
 const OUT_DIR = path.join(ROOT, 'public/content/video')
 const YOUTUBE_DIR = path.join(ROOT, 'out/youtube')
 /** The layout size, in CSS pixels: what the app is laid out for while recording. */
@@ -58,18 +60,13 @@ const MARK_STEP = 14
 const markGrey = (index) => 20 + MARK_STEP * index
 const SITE_URL = 'https://guests-seating-board.eapps.site'
 
-/** The template the video is made in, and its name in the gallery. */
-const TEMPLATE = 'midnight'
-const TEMPLATE_NAME = 'Կեսգիշեր'
-/** The shapes clicked in the gallery; the last one is the video's. */
-const SHAPES = ['Օվալ', 'Ալիքավոր', 'Վեցանկյուն', 'Կամար']
-/** The caption whose last second is the poster. */
-const POSTER_CUE = '6.'
-/** The opening card's lines, the YouTube one with its note on where the link is. */
+/** The zoom buttons' floor (`ZOOM_MIN` in src/helpers/canvasZoom.ts) and their step, to the next tenth. */
+const ZOOM_FLOOR = 0.05
+const zoomStepDown = (zoom) => Math.max(ZOOM_FLOOR, Math.round((Math.ceil(zoom * 10 - 1e-6) / 10 - 0.1) * 10) / 10)
+
+/** The opening card's lines every video shares; a scenario gives its `title` and `detail`. */
 const OPENING = {
-  title: 'Ինչպես կազմել հյուրերի ցուցակ',
   subtitle: 'Իմ հյուրերը',
-  detail: 'Նստատեղերի ցուցանակ՝ մի քանի րոպեում',
   notes: [SITE_URL, 'Առանց գրանցման․ «Դասական» ձևանմուշով՝ անվճար'],
   youtubeNote: 'Կայքի հղումը՝ մեկնաբանության մեջ',
 }
@@ -211,6 +208,16 @@ const startRecording = async (page, file) => {
   }
 }
 
+/** The scenarios named on the command line, or every one in `scenarios/`. */
+const loadScenarios = async () => {
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'scenarios')
+  const all = readdirSync(dir).filter((file) => file.endsWith('.mjs')).map((file) => file.slice(0, -4))
+  const names = process.argv.slice(2).filter((arg) => !arg.startsWith('-'))
+  const unknown = names.filter((name) => !all.includes(name))
+  if (unknown.length) throw new Error(`no scenario ${unknown.join(', ')} (there are: ${all.join(', ')})`)
+  return Promise.all((names.length ? names : all).map(async (name) => (await import(pathToFileURL(path.join(dir, `${name}.mjs`)).href)).scenario))
+}
+
 const main = async () => {
   for (const [bin, args] of [[FFMPEG, ['-version']], [FFPROBE, ['-version']]]) {
     try {
@@ -224,7 +231,15 @@ const main = async () => {
   } catch {
     throw new Error(`the web is not answering at ${ORIGIN}: start the app (pnpm dev) and run again`)
   }
+  for (const scenario of await loadScenarios()) {
+    console.log(`${scenario.name}:`)
+    await record(scenario)
+  }
+}
 
+/** Records one scenario and writes its two videos. */
+const record = async (scenario) => {
+  const NAME = scenario.name
   const puppeteer = createRequire(path.join(ROOT, 'server/package.json'))('puppeteer')
   // Puppeteer hides scrollbars by default; a visitor sees them, and scrolling reads as scrolling.
   const browser = await puppeteer.launch({
@@ -244,10 +259,10 @@ const main = async () => {
     await page.setViewport({ width: VIEW.width, height: VIEW.height + MARK_PX, deviceScaleFactor: SCALE })
 
     // Warm every page first: a dev server compiling mid-recording shows as a long blank wait.
-    // The gallery scrolled to its end too, so every template's fonts are cached before the take.
-    for (const warm of ['/', '/templates', `/templates/${TEMPLATE}`, `/editor/new?template=${TEMPLATE}&shape=arch`]) {
+    // A page the scenario scrolls through is scrolled to its end, so its fonts are cached too.
+    for (const warm of scenario.warm) {
       await page.goto(`${ORIGIN}${warm}`, { waitUntil: 'networkidle0', timeout: 180_000 })
-      if (warm !== '/templates') continue
+      if (!scenario.warmScroll.includes(warm)) continue
       for (let y = 0; y < (await page.evaluate(() => document.documentElement.scrollHeight)); y += 500) {
         await page.evaluate((top) => scrollTo(0, top), y)
         await wait(250)
@@ -452,15 +467,18 @@ const main = async () => {
           bottom = next
         }
         if (bottom < limit) return
-        const top = await page.evaluate(() => document.querySelector('section[data-page]')?.getBoundingClientRect().top ?? 0)
+        const top = await page.evaluate(() => document.querySelector('.sh-interactive section[data-page]')?.getBoundingClientRect().top ?? 0)
         const zoom = await zoomLevel()
         // The largest tenth that fits; each press goes down to the next tenth (stepZoom).
         // Aimed a little short of the limit, so the estimate never needs a second run.
-        const target = Math.max(0.3, Math.floor(((zoom * (limit - 24 - top)) / (bottom - top)) * 10) / 10)
-        // Already as far out as the editor goes (30%): the edge may sit behind the caption.
-        if (target >= zoom) return
-        if (process.env.CONTENT_VIDEO_DEBUG) console.log(`    zoom ${zoom} → ${target} (attempt ${attempt + 1})`)
-        const presses = Math.max(1, Math.ceil(zoom * 10 - 1e-6) - Math.round(target * 10))
+        const wanted = (zoom * (limit - 24 - top)) / (bottom - top)
+        // Already as far out as the editor goes: the edge may sit behind the caption.
+        if (zoom <= ZOOM_FLOOR + 1e-6) return
+        // Pressed as the buttons step (next tenth down, then the floor) until it fits.
+        let presses = 0
+        for (let level = zoom; level > wanted && level > ZOOM_FLOOR + 1e-6; level = zoomStepDown(level)) presses += 1
+        if (!presses) return
+        if (process.env.CONTENT_VIDEO_DEBUG) console.log(`    zoom ${zoom} (top ${Math.round(top)}, bottom ${Math.round(bottom)}, wanted ${wanted.toFixed(3)}), ${presses} presses (attempt ${attempt + 1})`)
         const button = await byLabel('Փոքրացնել')
         await clickOn(button, 250)
         const box = await button.boundingBox()
@@ -513,19 +531,25 @@ const main = async () => {
         { timeout: 60_000 },
         text
       )
-    /** A name on the canvas, inside its table. */
+    /**
+     * A name on the canvas, inside its table. Only the editor's own sheet (`.sh-interactive`):
+     * the panel's tiles draw small sheets of the same list, with the same names.
+     */
     const nameOnSheet = (name) =>
       page.waitForFunction(
-        (n) => [...document.querySelectorAll('[data-seats] [data-guest-id]')].find((element) => element.textContent?.trim() === n && element.getBoundingClientRect().width > 0),
+        (n) => [...document.querySelectorAll('.sh-interactive [data-seats] [data-guest-id]')].find((element) => element.textContent?.trim() === n && element.getBoundingClientRect().width > 0),
         { timeout: 60_000 },
         name
       )
-    /** A table on the canvas by its name, exactly; `part` a selector inside it (its heading, to drag it by). */
+    /**
+     * A table on the canvas by its name, case aside (a template may set it in capitals), on the
+     * board or the hall plan; `part` a selector inside it (its heading, to drag it by).
+     */
     const tableOnSheet = (name, part = null) =>
       page.waitForFunction(
         (n, p) => {
-          const table = [...document.querySelectorAll('[data-seats]')].find(
-            (element) => element.querySelector('.sh-table-name')?.textContent?.trim().toLocaleLowerCase() === n.toLocaleLowerCase() && element.getBoundingClientRect().width > 0
+          const table = [...document.querySelectorAll('.sh-interactive [data-seats]')].find(
+            (element) => element.querySelector('.sh-table-name, .sh-plan-head')?.textContent?.trim().toLocaleLowerCase() === n.toLocaleLowerCase() && element.getBoundingClientRect().width > 0
           )
           return table && p ? table.querySelector(p) : table
         },
@@ -562,6 +586,106 @@ const main = async () => {
       await page.mouse.up()
     }
 
+    /** Drags an element by its centre `dx`/`dy` screen pixels (a table across the hall). */
+    const dragBy = async (handle, dx, dy) => {
+      const from = await settled(handle)
+      if (!from) throw new Error('drag: element not visible')
+      const x = from.x + from.width / 2
+      const y = from.y + from.height / 2
+      await page.mouse.move(x, y, { steps: 26 })
+      await wait(350)
+      await page.mouse.down()
+      await wait(200)
+      for (let i = 1; i <= 30; i += 1) {
+        await page.mouse.move(x + dx * (i / 30), y + dy * (i / 30))
+        await wait(26)
+      }
+      await wait(350)
+      await page.mouse.up()
+    }
+    /**
+     * Drags a block so its centre lands at a point of the first page given as fractions of it
+     * (`fx`, `fy`), held at `grab` (fractions of the block): away from the bottom-right corner,
+     * where a small table's resize handle would catch the press.
+     */
+    const dragToPage = async (block, fx, fy, grab = { x: 0.35, y: 0.3 }) => {
+      const box = await settled(block)
+      const sheet = await page.evaluate(() => {
+        const rect = document.querySelector('.sh-interactive section[data-page]')?.getBoundingClientRect()
+        return rect && { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+      })
+      if (!box || !sheet) throw new Error('drag: block or page not visible')
+      const x = box.x + box.width * grab.x
+      const y = box.y + box.height * grab.y
+      const dx = sheet.x + sheet.width * fx - (box.x + box.width / 2)
+      const dy = sheet.y + sheet.height * fy - (box.y + box.height / 2)
+      await page.mouse.move(x, y, { steps: 26 })
+      await wait(350)
+      await page.mouse.down()
+      await wait(200)
+      for (let i = 1; i <= 34; i += 1) {
+        await page.mouse.move(x + dx * (i / 34), y + dy * (i / 34))
+        await wait(26)
+      }
+      await wait(350)
+      await page.mouse.up()
+    }
+    /** Resizes a block by its bottom-right handle (shown on hover), `dx`/`dy` screen pixels. */
+    const resizeBy = async (block, dx, dy) => {
+      const box = await settled(block)
+      if (!box) throw new Error('resize: block not visible')
+      // Over the block first: its handle shows on hover.
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 22 })
+      await wait(300)
+      const handle = await block.$('.sh-resize')
+      const grip = handle && (await handle.boundingBox())
+      if (!grip) throw new Error('resize: no handle')
+      await dragBy(handle, dx, dy)
+    }
+    /**
+     * Puts a value into a field at once (select all, then the text as one input): a field that
+     * applies as you type would otherwise apply each digit (1, 10, 100…) on its way.
+     */
+    const typeValue = async (handle, text) => {
+      await clickOn(handle)
+      await page.keyboard.down('Control')
+      await page.keyboard.press('KeyA')
+      await page.keyboard.up('Control')
+      await wait(250)
+      await page.keyboard.sendCharacter(text)
+      await wait(200)
+      await page.keyboard.press('Enter')
+    }
+    /** The input of a labelled field: a `<label>` whose own caption is `text`. */
+    const fieldByLabel = (text) =>
+      page.waitForFunction(
+        (t) => [...document.querySelectorAll('label')].find((label) => [...label.children].some((child) => child.textContent?.trim() === t))?.querySelector('input'),
+        { timeout: 60_000 },
+        text
+      )
+    /** The first page's bottom edge, on screen: what `zoomToShow` brings above the caption. */
+    const pageBottom = () => page.evaluate(() => document.querySelector('.sh-interactive section[data-page]')?.getBoundingClientRect().bottom ?? 0)
+    /**
+     * The lowest block on the first page, on screen (the page's own edge if it has none): what is
+     * printed reaches no lower, so a zoom that shows it shows the whole sheet but its margin.
+     */
+    const contentBottom = () =>
+      page.evaluate(() => {
+        const sheet = document.querySelector('.sh-interactive section[data-page]')
+        const bottoms = [...(sheet?.querySelectorAll('[data-block-id]') ?? [])].map((block) => block.getBoundingClientRect().bottom)
+        return bottoms.length ? Math.max(...bottoms) : (sheet?.getBoundingClientRect().bottom ?? 0)
+      })
+    /** "Use this template" on a template's page, then the editor it opens, its notice closed. */
+    const openEditor = async () => {
+      await clickOn(await byText('main a', 'Օգտագործել այս ձևանմուշը'))
+      await page.waitForFunction(() => location.pathname.startsWith('/editor/draft'), { timeout: 120_000 })
+      await page.waitForSelector('[data-seats]', { visible: true, timeout: 120_000 })
+      await wait(900)
+      const banner = await page.$('[aria-label="Փակել ծանուցումը"]')
+      if (banner) await banner.click()
+      await wait(600)
+    }
+
     /** With CONTENT_VIDEO_DEBUG, a screenshot into the work folder: what a step looked like. */
     const snap = async (label) => {
       if (process.env.CONTENT_VIDEO_DEBUG) await page.screenshot({ path: path.join(work, `${label}.png`) })
@@ -574,123 +698,25 @@ const main = async () => {
     // own card, its fade and the beat after it, and drops the other's (`versions` below).
     const OPENING_MS = 4200 * SPEED
     const AFTER_OPENING_MS = 900
-    await card({ ...OPENING, notes: [...OPENING.notes, OPENING.youtubeNote] }, 0)
+    const opening = { subtitle: OPENING.subtitle, notes: OPENING.notes, ...scenario.opening }
+    await card({ ...opening, notes: [...OPENING.notes, OPENING.youtubeNote] }, 0)
     const stopRecording = await startRecording(page, path.join(work, 'screen.mkv'))
     await wait(OPENING_MS)
     await dropCard()
     await wait(AFTER_OPENING_MS)
-    await card(OPENING, OPENING_MS)
+    await card(opening, OPENING_MS)
     await dropCard()
     await wait(AFTER_OPENING_MS)
     /** The cues of the two opening cards and their fades, by index (`mark` counts from 1). */
     const INTRO = { youtube: 1, youtubeOut: 2, site: 3, siteOut: 4 }
 
-    // 1. The gallery, from the landing page's first screen ("see the templates", no scrolling
-    // there): scrolled down through the variety, then back up.
-    await caption('1. Ընտրեք ձևանմուշը')
-    await clickOn(await byText('main a', 'Դիտել ձևանմուշները'))
-    await page.waitForFunction(() => location.pathname === '/templates')
-    await wait(1400)
-    await page.mouse.move(VIEW.width * 0.5, VIEW.height * 0.62, { steps: 18 })
-    await scrollBy(1300, 2600)
-    await wait(1000)
-    await scrollBy(1300, 2600)
-    await wait(1200)
-    await snap('1-gallery')
-
-    // 2. The shape: a few, every template redrawn in each, ending on the arch; then the template
-    // (which keeps the shape).
-    await caption('2. Ընտրեք թերթի ձևը')
-    for (const shape of SHAPES) {
-      await clickOn(await choice(shape), 300)
-      await wait(1900)
-    }
-    await snap('2-shapes')
-    await clickOn(await byText('main h2, main h3', TEMPLATE_NAME))
-    await page.waitForFunction((id) => location.pathname === `/templates/${id}`, {}, TEMPLATE)
-    await wait(1600)
-
-    // 3. What it prints: each kind on the template's page, ending on the seating board, which
-    // "use this template" then starts the list with.
-    await caption('3. Ընտրեք՝ ինչ տպել')
-    for (const kind of ['Հյուրերի ցուցակ', 'Սրահի հատակագիծ', 'Անվանաքարտեր', 'Նստատեղերի ցուցանակ']) {
-      await clickOn(await choice(kind), 300)
-      await wait(2000)
-    }
-    await snap('3-kinds')
-    await clickOn(await byText('main a', 'Օգտագործել այս ձևանմուշը'))
-    await page.waitForFunction(() => location.pathname.startsWith('/editor/draft'), { timeout: 120_000 })
-    await page.waitForSelector('[data-seats]', { visible: true, timeout: 120_000 })
-    await wait(900)
-    const banner = await page.$('[aria-label="Փակել ծանուցումը"]')
-    if (banner) await banner.click()
-    await wait(600)
-
-    // 4. Guests: one added at a table, one moved to another table.
-    await caption('4. Ավելացրեք հյուրերին և նստեցրեք')
-    await clickOn(await step('Հյուրեր'))
-    await wait(900)
-    // The arch's curve pushes the tables down: zoomed out so the three dragged below show above
-    // the caption.
-    await zoomToShow(async () => {
-      const box = await (await tableOnSheet('Սեղան 3')).boundingBox()
-      return box ? box.y + box.height : 0
+    // The scenario's steps, with the helpers above.
+    await scenario.run({
+      page, wait, VIEW, SPEED,
+      caption, snap, byText, byLabel, choice, step, cornerButton, fieldByLabel,
+      clickOn, scrollBy, typeInto, typeValue, dragTo, dragBy, dragToPage, resizeBy,
+      tableOnSheet, nameOnSheet, zoomToShow, pageBottom, contentBottom, openEditor,
     })
-    await typeInto(await page.waitForSelector('input[aria-label="Ավելացնել հյուր՝ Սեղան 1"]', { visible: true }), 'Սոֆի Մարտիրոսյան')
-    await page.keyboard.press('Enter')
-    await wait(1200)
-    await dragTo(await nameOnSheet('Գագիկ Սարգսյան'), await tableOnSheet('Սեղան 3'))
-    await wait(1600)
-    await snap('4-guests')
-
-    // 5. Tables: two swapped by dragging one by its heading onto the other.
-    await caption('5. Դասավորեք սեղանները')
-    await clickOn(await cornerButton('Հաջորդը՝ Դասավորություն'), 600)
-    await wait(1200)
-    await dragTo(await tableOnSheet('Սեղան 1', '.sh-table-head'), await tableOnSheet('Սեղան 3'))
-    await wait(1600)
-    await dragTo(await tableOnSheet('Սեղան 2', '.sh-table-head'), await tableOnSheet('Սեղան 1'))
-    await wait(1600)
-    // Nothing left selected: its toolbar would sit under the page's corner buttons later.
-    await page.keyboard.press('Escape')
-    await snap('5-tables')
-
-    // 6. The texts and the table style (one that keeps the names on the dark ground).
-    await caption('6. Փոխեք տեքստերը և սեղանների ոճը')
-    await clickOn(await step('Դիզայն'))
-    await wait(800)
-    await typeInto(await page.waitForSelector('input[placeholder="Վերնագիր"]', { visible: true }), 'Դավիթ և Մարիամ')
-    await wait(900)
-    await typeInto(await page.waitForSelector('input[placeholder="Ենթավերնագիր (ամսաթիվ, անուններ)"]', { visible: true }), '20 հունիսի 2027 · Երևան', 70)
-    await wait(900)
-    await clickOn(await choice('Ընդգծված'))
-    await wait(1600)
-    await snap('6-look')
-
-    // 7. Paper: a bigger sheet.
-    await caption('7. Ընտրեք թղթի չափը')
-    await clickOn(await step('Թուղթ'))
-    await wait(800)
-    await clickOn(await choice('A3'))
-    await wait(1200)
-    // The whole page in view, so fitting it and going back read as changes to the page.
-    await zoomToShow(() => page.evaluate(() => document.querySelector('section[data-page]')?.getBoundingClientRect().bottom ?? 0))
-
-    // 8. The buttons at the page's top-right corner: fit to the page, then back to the
-    // template's sizes. The cursor rests on each until its hint shows.
-    await caption('8. Տեղավորեք էջում կամ վերականգնեք չափերը')
-    await clickOn(await byLabel('Տեղավորել էջում'), 1500)
-    await wait(2200)
-    await snap('8-fit')
-    await clickOn(await byLabel('Ձևանմուշի չափերը'), 1500)
-    await wait(2200)
-    await snap('8-reset')
-
-    // 9. Download.
-    await caption('9. Ներբեռնեք PDF')
-    await clickOn(await cornerButton('Ներբեռնել PDF'), 600)
-    await wait(2400 * SPEED)
-    await snap('9-download')
 
     // Closing card.
     await card({ title: SITE_URL, subtitle: 'Իմ հյուրերը', detail: 'Առանց գրանցման․ «Դասական» ձևանմուշով՝ անվճար', url: true }, 3000 * SPEED)
@@ -788,7 +814,7 @@ const main = async () => {
 
       // The poster: the sheet restyled and its texts typed, just before the step ends, once its
       // last click has landed (a fixed fraction could land on a template still loading its fonts).
-      const design = captions.find((cue) => cue.text.startsWith(POSTER_CUE))
+      const design = captions.find((cue) => cue.text.startsWith(scenario.posterCue))
       const posterAt = design ? Math.max(design.start, design.end - 0.3) : seconds * 0.55
       execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-ss', posterAt.toFixed(2), '-i', mp4, '-frames:v', '1', '-q:v', '2', path.join(dir, `${NAME}.jpg`)])
 

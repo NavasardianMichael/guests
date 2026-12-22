@@ -27,7 +27,8 @@ pnpm verify         # typecheck → typecheck:server → lint → test → build
 pnpm test           # vitest (tests/unit)
 pnpm fonts:css      # public/fonts/manifest.json -> public/fonts/sheet-fonts.css (+ src/constants/sheetFontsVersion.ts, the ?v= hash)
 pnpm content:images # event example pictures (public/content/examples), needs the web running; a stale one fails the content tests
-pnpm content:video  # the tutorial video (public/content/video; YouTube's copy in out/youtube), needs web + API running and ffmpeg
+pnpm content:video [name]  # the tutorial videos, one per scenarios/<name>.mjs (public/content/video; YouTube's copy
+                           # in out/youtube), needs web + API running and ffmpeg
 pnpm build:api      # server/dist -> out/api, the standalone API release the deploy ships
 pnpm env:base64 production | clip   # server/.env.production.local -> the ENV_API_BASE64 secret
 pnpm payments:reverse refund 12 13  # money back through the gateway (refund | cancel), by Payment.orderNumber —
@@ -71,7 +72,7 @@ cv-builder's notes: under `concurrently` on Windows `tsx watch` never starts the
 | Languages | `src/i18n/request.ts` (cookie `NEXT_LOCALE`, default hy) · `src/messages/{hy,ru,en}.json` · switcher `components/layout/LanguageSwitcher.tsx` |
 | Auth (password + Google), guest key | as cv-builder: `server/src/routes/identity*.ts`, `lib/guest.ts`, `services/guestLists.ts` |
 | CI/CD, production | `.github/workflows/{ci,deploy,content}.yml` (secrets checked first by `scripts/check-deploy-config.mjs`) · `docs/DEPLOYMENT.md` · `docs/PRODUCTION_SETUP.md` · `deployment/` |
-| Guides, event examples, About (SEO content) | `src/content/` (typed Armenian copy, one file per slug, registry `index.ts`; an example's list `exampleDocument.ts`, its picture `exampleImages.ts` + `scripts/content/example-images.mjs`; tutorial video `scripts/content/video/` — music synthesised there, no third-party audio; its YouTube upload sheet `docs/youtube/`; `/about` copy `about.ts`) · routes `app/(site)/{guides,examples,about}` · `components/content/` · "use this example" `/editor/new?example=` · checks `tests/unit/content` · own pipeline `.github/workflows/content.yml` + IndexNow `scripts/content/indexnow.mjs` (`docs/DEPLOYMENT.md`, "Content") |
+| Guides, event examples, About (SEO content) | `src/content/` (typed Armenian copy, one file per slug, registry `index.ts`; an example's list `exampleDocument.ts`, its picture `exampleImages.ts` + `scripts/content/example-images.mjs`; tutorial videos `scripts/content/video/` (runner `record.mjs`, one scenario per video in `scenarios/`) — music synthesised there, no third-party audio; its YouTube upload sheet `docs/youtube/`, how to make the next video `docs/youtube/README.md`; `/about` copy `about.ts`) · routes `app/(site)/{guides,examples,about}` · `components/content/` · "use this example" `/editor/new?example=` · checks `tests/unit/content` · own pipeline `.github/workflows/content.yml` + IndexNow `scripts/content/indexnow.mjs` (`docs/DEPLOYMENT.md`, "Content") |
 | SEO | `src/helpers/metadata.ts`, `src/constants/seo.ts`, `src/linkedDataSchema/site.ts`, `src/app/{sitemap,robots}.ts`, `src/app/llms.txt/` · backlink and SEO/GEO strategy (channels, plan, steps, copy, pictures): `docs/promo/BACKLINK_STRATEGY.md` |
 | Analytics consent (GA4 Consent Mode v2: asked only in the EU/EEA, UK and Switzerland, told by the device's time zone — `src/constants/consent.ts`; denied there until accepted or the banner is closed, granted elsewhere) | `src/helpers/consent.ts` · banner `components/analytics/ConsentBanner.tsx` (site pages only, never the editor or `/render`) · footer "Cookie settings" `ConsentSettingsLink.tsx` |
 | Backups, rate-limit keys | nightly dump to Google Drive, 22 days kept: `deployment/backup-db.sh`, `docs/DRIVE_BACKUP.md`, a dump before each migration in deploy.yml · every limiter keys on `clientAddress` (`server/src/lib/request.ts`: an IPv6 client is its /64) |
@@ -108,10 +109,12 @@ cv-builder's notes: under `concurrently` on Windows `tsx watch` never starts the
   store picks the record; `forgetBlocks` cleans both). Every block on it is free. Blocks with
   no position are placed by `placePlan` in `sheetLayout.ts` — set out by `plan.arrangement`
   while nothing is pinned (centred rows, or a preset in `arrangeHall`, which flags `overflow`
-  when it does not fit so the text is fitted smaller), else the first free spot — and the first drag or resize pins *every* table and hall
+  when it does not fit so the text is fitted smaller; its rings and rows keep every table clear of the others by its real outline — a round table as a circle — so a bigger size is never refused below one that fits), else the first free spot — and the first drag or resize pins *every* table and hall
   item (`unpinnedPlan` in `useCanvasInteraction`), so the app's arrangement never jumps.
   Table shape and chairs live on `GuestTable` (`shape`, `seats`); hall items in
   `content.venue`. Names drop on any block marked `data-seats` (board or plan tables).
+  Above 100% text the hall's gaps grow with the letters (`hallGap` in `layoutSheet`), so
+  "fit to page" on large paper gives the same hall, larger, up to the walls.
   Picking the plan turns the page landscape (other kinds turn it back) and, if it runs
   onto a second page, fits the text (`startingPlanScale` in `fitSheet.ts`).
 - **Resizing** is for tables only (the handle at a table's bottom-right corner); guests, cards,

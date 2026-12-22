@@ -29,6 +29,11 @@ type EditorUiState = {
   justCreated: string | null
   /** The template checkout (`CheckoutModal`): from either Download button, or `?checkout=1`. */
   checkoutOpen: boolean
+  /**
+   * Counts the paper changes made (`requestPageFit`): each new value has the canvas zoom so the
+   * whole first page shows, once the sheet is drawn at the new size (`EditorCanvas`).
+   */
+  pageFitRequest: number
 }
 
 type EditorUiActions = {
@@ -44,6 +49,8 @@ type EditorUiActions = {
   closeImport: () => void
   setSpreadsheetOpen: (open: boolean) => void
   setCheckoutOpen: (open: boolean) => void
+  /** The paper changed (a size typed and left, a format, a turn): fit the page on the canvas. */
+  requestPageFit: () => void
 }
 
 /** Editor chrome only — what is open — never document data. */
@@ -56,6 +63,7 @@ export const useEditorUiStoreBase = create<EditorUiState & EditorUiActions>()((s
   spreadsheetOpen: false,
   justCreated: null,
   checkoutOpen: false,
+  pageFitRequest: 0,
   // A step opened from the steps bar unfolds the column, so it shows.
   openTab: (tab) => set({ tab, sheetOpen: true, panelCollapsed: false, justCreated: null }),
   startAt: (tab, listId) =>
@@ -70,6 +78,7 @@ export const useEditorUiStoreBase = create<EditorUiState & EditorUiActions>()((s
   closeImport: () => set({ importSource: null }),
   setSpreadsheetOpen: (spreadsheetOpen) => set({ spreadsheetOpen }),
   setCheckoutOpen: (checkoutOpen) => set({ checkoutOpen }),
+  requestPageFit: () => set((state) => ({ pageFitRequest: state.pageFitRequest + 1 })),
 }))
 
 export const useEditorUiStore = appendSelectors(useEditorUiStoreBase)

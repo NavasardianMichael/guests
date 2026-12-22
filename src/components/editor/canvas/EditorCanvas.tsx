@@ -15,10 +15,11 @@ import { useEditorUiStore } from '@store/editorUi/store'
 import { DEFAULT_SEATS_PER_TABLE, useListEditorStore, useListEditorStoreBase } from '@store/lists/single/store'
 import type { ListDocument } from '@store/lists/single/types'
 import { useSheetLayout } from '@hooks/useSheetLayout'
-import { clampZoom } from '@helpers/canvasZoom'
+import { clampZoom, ZOOM_MIN } from '@helpers/canvasZoom'
 import { isAtDefault } from '@helpers/designReset'
 import { fitSheet } from '@helpers/fitSheet'
 import { measureText } from '@helpers/measureText'
+import { pageSize } from '@helpers/sheetLayout'
 import { SheetDocument } from '@components/sheet/SheetDocument'
 import { SheetInteractionProvider } from '@components/sheet/SheetInteraction'
 import { MM_TO_PX } from '@components/sheet/SheetPreview'
@@ -103,7 +104,7 @@ export const EditorCanvas: FC<Props> = memo(function EditorCanvas({ doc, zoom, o
     const observer = new ResizeObserver(() => {
       const width = scroller.clientWidth
       // Fit the width, but never larger than true size: a whole A4 page stays readable at 100%.
-      const next = Math.min(1, Math.max(0.15, (width - gutterFor(width)) / pageWidthPx))
+      const next = Math.min(1, Math.max(ZOOM_MIN, (width - gutterFor(width)) / pageWidthPx))
       setFitZoom(next)
       onFitZoomChange(next)
     })
@@ -112,6 +113,36 @@ export const EditorCanvas: FC<Props> = memo(function EditorCanvas({ doc, zoom, o
   }, [onFitZoomChange, pageWidthPx])
 
   useEffect(() => onPagesChange(layout.pages), [layout.pages, onPagesChange])
+
+  // A paper change (`requestPageFit`) zooms so the whole first page shows, in width and height,
+  // under the canvas's own controls, and goes back to the top: a large sheet at the old zoom
+  // would fill the screen and push the toolbar out of sight. It waits for the sheet drawn here
+  // (a deferred copy) to reach the new size, so it measures the paper the user chose.
+  const pageFitRequest = useEditorUiStore.use.pageFitRequest()
+  const livePaper = useListEditorStoreBase((state) => state.doc?.design.paper)
+  const fittedRequest = useRef(pageFitRequest)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const groupRef = useRef<HTMLDivElement>(null)
+  const stackRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (pageFitRequest === fittedRequest.current || !livePaper) return
+    const live = pageSize(livePaper)
+    if (Math.abs(live.width - layout.width) > 0.01 || Math.abs(live.height - layout.height) > 0.01) return
+    const scroller = scrollerRef.current
+    const content = contentRef.current
+    const group = groupRef.current
+    const stack = stackRef.current
+    if (!scroller || !content || !group || !stack) return
+    fittedRequest.current = pageFitRequest
+    const padding = getComputedStyle(content)
+    // What sits above the sheet in the canvas (the hall's toolbar, a notice) keeps its room.
+    const above = group.offsetHeight - stack.offsetHeight
+    const roomHeight =
+      scroller.clientHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom) - above
+    const roomWidth = scroller.clientWidth - gutterFor(scroller.clientWidth)
+    onZoomChange(clampZoom(Math.min(1, roomWidth / pageWidthPx, roomHeight / (layout.height * MM_TO_PX))))
+    scroller.scrollTo({ top: 0, left: 0 })
+  }, [pageFitRequest, livePaper, layout.width, layout.height, pageWidthPx, onZoomChange])
 
   // Opening the preview closes any open text.
   useEffect(() => {
@@ -295,68 +326,76 @@ export const EditorCanvas: FC<Props> = memo(function EditorCanvas({ doc, zoom, o
         ref={scrollerRef}
         className='min-h-0 flex-1 touch-pan-x touch-pan-y scrollbar-thin overflow-auto overscroll-contain bg-[color-mix(in_srgb,var(--brand-ink)_7%,var(--brand-canvas))]'
       >
+        {/* A column: what is shorter than the canvas sits in its middle (`my-auto`), what is taller scrolls from the top. */}
         <div
-          className='min-h-full w-max min-w-full px-3 pt-8 pb-24 sm:px-8 sm:pt-12'
+          ref={contentRef}
+          className='flex min-h-full w-max min-w-full flex-col px-3 pt-8 pb-24 sm:px-8 sm:pt-12'
           onPointerDown={onBackgroundPointerDown}
         >
-          {(empty || unseated > 0) && (
-            <div data-canvas-ui className='mx-auto mb-5 max-w-xl'>
-              {empty ? (
-                <div className='rounded-2xl bg-surface p-4 text-center shadow-sm ring-1 ring-black/5 sm:p-5'>
-                  <p className='m-0 font-semibold text-ink'>{t('emptyTitle')}</p>
-                  <p className='m-0 mt-1 text-sm text-muted'>{t('emptyText')}</p>
-                  <div className='mt-3 flex flex-wrap justify-center gap-2'>
-                    <Button icon={<SnippetsOutlined />} onClick={() => openImport('paste')}>
-                      {t('emptyPaste')}
-                    </Button>
-                    <Button icon={<FileExcelOutlined />} onClick={() => openImport('file')}>
-                      {t('emptyFile')}
-                    </Button>
-                    <Button type='primary' icon={<CameraOutlined />} onClick={() => openImport('photo')}>
-                      {t('emptyPhoto')}
-                      <PhotoLock />
+          <div ref={groupRef} className='my-auto'>
+            {(empty || unseated > 0) && (
+              <div data-canvas-ui className='mx-auto mb-5 max-w-xl'>
+                {empty ? (
+                  <div className='rounded-2xl bg-surface p-4 text-center shadow-sm ring-1 ring-black/5 sm:p-5'>
+                    <p className='m-0 font-semibold text-ink'>{t('emptyTitle')}</p>
+                    <p className='m-0 mt-1 text-sm text-muted'>{t('emptyText')}</p>
+                    <div className='mt-3 flex flex-wrap justify-center gap-2'>
+                      <Button icon={<SnippetsOutlined />} onClick={() => openImport('paste')}>
+                        {t('emptyPaste')}
+                      </Button>
+                      <Button icon={<FileExcelOutlined />} onClick={() => openImport('file')}>
+                        {t('emptyFile')}
+                      </Button>
+                      <Button type='primary' icon={<CameraOutlined />} onClick={() => openImport('photo')}>
+                        {t('emptyPhoto')}
+                        <PhotoLock />
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className='flex items-center gap-3 rounded-xl bg-[color-mix(in_srgb,var(--brand-accent)_14%,white)] px-4 py-2.5 text-sm'>
+                    <WarningOutlined className='text-accent-strong' />
+                    <span className='flex-1'>{t('unseated', { count: unseated })}</span>
+                    <Button
+                      size='small'
+                      onClick={() => {
+                        // Seat them for real (new tables as needed; undo reverts it), then show
+                        // the result in the Guests panel, where the seating can be adjusted.
+                        autoSeat(DEFAULT_SEATS_PER_TABLE, (number) => tSamples('table', { number }))
+                        openTab('guests')
+                      }}
+                    >
+                      {t('unseatedAction')}
                     </Button>
                   </div>
-                </div>
-              ) : (
-                <div className='flex items-center gap-3 rounded-xl bg-[color-mix(in_srgb,var(--brand-accent)_14%,white)] px-4 py-2.5 text-sm'>
-                  <WarningOutlined className='text-accent-strong' />
-                  <span className='flex-1'>{t('unseated', { count: unseated })}</span>
-                  <Button
-                    size='small'
-                    onClick={() => {
-                      // Seat them for real (new tables as needed; undo reverts it), then show
-                      // the result in the Guests panel, where the seating can be adjusted.
-                      autoSeat(DEFAULT_SEATS_PER_TABLE, (number) => tSamples('table', { number }))
-                      openTab('guests')
-                    }}
-                  >
-                    {t('unseatedAction')}
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-          {doc.design.kind === 'plan' && (
-            <div className='mx-auto mb-5 flex max-w-4xl justify-center'>
-              <PlanToolbar />
-            </div>
-          )}
-          <div className='mx-auto' style={{ width: pageWidthPx * scale, height: stackHeightMm * MM_TO_PX * scale }}>
+                )}
+              </div>
+            )}
+            {doc.design.kind === 'plan' && (
+              <div className='mx-auto mb-5 flex max-w-4xl justify-center'>
+                <PlanToolbar />
+              </div>
+            )}
             <div
-              ref={sheetRef}
-              className='origin-top-left'
-              // `--canvas-zoom` keeps the editor's handles the same size on screen at any zoom.
-              style={{ width: pageWidthPx, transform: `scale(${scale})`, ['--canvas-zoom' as string]: scale }}
+              ref={stackRef}
+              className='mx-auto'
+              style={{ width: pageWidthPx * scale, height: stackHeightMm * MM_TO_PX * scale }}
             >
-              <SheetInteractionProvider value={interaction}>
-                <SheetDocument
-                  design={doc.design}
-                  layout={layout}
-                  className='sh-stacked'
-                  renderPageExtras={pageExtras}
-                />
-              </SheetInteractionProvider>
+              <div
+                ref={sheetRef}
+                className='origin-top-left'
+                // `--canvas-zoom` keeps the editor's handles the same size on screen at any zoom.
+                style={{ width: pageWidthPx, transform: `scale(${scale})`, ['--canvas-zoom' as string]: scale }}
+              >
+                <SheetInteractionProvider value={interaction}>
+                  <SheetDocument
+                    design={doc.design}
+                    layout={layout}
+                    className='sh-stacked'
+                    renderPageExtras={pageExtras}
+                  />
+                </SheetInteractionProvider>
+              </div>
             </div>
           </div>
         </div>

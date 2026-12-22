@@ -985,8 +985,18 @@ export const layoutSheet =(doc: ListDocument, measure: Measure): SheetLayout => 
   }
   let grid: Map<string, Position>
   if (isPlan) {
-    const hallItems = sized.map(({ id, w, h, block }) => ({ id, w, h, venue: block.type === 'venue' ? block.item.kind : undefined }))
-    const onPlan = placePlan(hallItems, placement.positions, { arrangement: design.plan?.arrangement ?? 'rows', area, gapX: layout.gapX, gapY: layout.gapY, top: bodyTop, bottom: bodyBottom, region })
+    const hallItems = sized.map(({ id, w, h, block }) => ({
+      id,
+      w,
+      h,
+      venue: block.type === 'venue' ? block.item.kind : undefined,
+      round: block.type === 'plantable' && block.shape === 'round',
+    }))
+    // The space between the hall's blocks grows with the letters (and so with the tables) above
+    // their own size, so a hall set out in big letters on big paper is the same hall, larger;
+    // at its own size or smaller it is the space chosen in the Layout step.
+    const hallGap = Math.max(1, scale)
+    const onPlan = placePlan(hallItems, placement.positions, { arrangement: design.plan?.arrangement ?? 'rows', area, gapX: layout.gapX * hallGap, gapY: layout.gapY * hallGap, top: bodyTop, bottom: bodyBottom, region })
     grid = onPlan.placed
     overflow ||= onPlan.overflow
   } else if (region) {

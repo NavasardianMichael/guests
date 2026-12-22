@@ -88,7 +88,7 @@ export const PAPER_SIZES: Record<Exclude<(typeof PAPER_FORMATS)[number], 'custom
 
 export const PAPER_LIMITS = {
   minSide: 50,
-  maxSide: 1189,
+  maxSide: 3000,
   minMargin: 0,
   maxMargin: 60,
 } as const

@@ -1,5 +1,8 @@
-/** The canvas zoom: what the buttons, the percentage and a pinch can reach. */
-export const ZOOM_MIN = 0.3
+/**
+ * The canvas zoom: what the buttons, the percentage and a pinch can reach. Low enough that the
+ * largest custom paper (3000 mm, `PAPER_LIMITS`) still fits the screen whole.
+ */
+export const ZOOM_MIN = 0.05
 export const ZOOM_MAX = 2
 const ZOOM_STEP = 0.1
 

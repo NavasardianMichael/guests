@@ -154,6 +154,65 @@ describe('fitting the hall plan', () => {
     expect(fit?.textScale).toBeLessThan(1)
     expect(layoutSheet(fitted, measure).pages).toBe(1)
   })
+
+  /** Eight tables of six on a large square sheet, set out by `arrangement`. */
+  const largeDoc = (arrangement: PlanArrangement): ListDocument =>
+    withArrangement(
+      planDoc(8, 6, (next) => {
+        next.design.paper = { ...next.design.paper, format: 'custom', width: 1500, height: 1500 }
+      }),
+      arrangement
+    )
+
+  for (const arrangement of ['around', 'sides', 'staggered', 'horseshoe', 'perimeter', 'head'] as const) {
+    it(`${arrangement}: on a large sheet, grows the whole hall until it meets the walls, fitting at every smaller size`, () => {
+      const doc = largeDoc(arrangement)
+      const fit = fitSheet(doc, measure)
+      expect(fit?.pages).toBe(1)
+      const scale = fit?.textScale ?? 0
+      expect(scale).toBeGreaterThan(2)
+      // Bigger is the same hall, larger: no size below the fitted one is refused.
+      for (let textScale = 0.5; textScale < scale; textScale += 0.25) {
+        expect(layoutSheet({ ...doc, design: { ...doc.design, textScale } }, measure).overflow).toBe(false)
+      }
+      const sheet = layoutSheet({ ...doc, design: { ...doc.design, textScale: scale } }, measure)
+      const blocks = planBlocks(sheet)
+      const width = Math.max(...blocks.map((block) => block.x + block.w)) - Math.min(...blocks.map((block) => block.x))
+      const height = Math.max(...blocks.map((block) => block.y + block.h)) - Math.min(...blocks.map((block) => block.y))
+      expect(Math.max(width / sheet.area.w, height / sheet.area.h)).toBeGreaterThan(0.85)
+    })
+  }
+
+  it('around: keeps round tables a gap apart as circles (their boxes’ corners may pass), at the fitted size', () => {
+    const doc = largeDoc('around')
+    const scale = fitSheet(doc, measure)?.textScale ?? 0
+    const sheet = layoutSheet({ ...doc, design: { ...doc.design, textScale: scale } }, measure)
+    const tables = sheet.blocks.filter((block): block is PlanTableBlock => block.type === 'plantable')
+    const gap = doc.design.layout.gapX * Math.max(1, scale)
+    for (const [index, a] of tables.entries()) {
+      for (const b of tables.slice(index + 1)) {
+        const between = Math.hypot(a.x + a.w / 2 - (b.x + b.w / 2), a.y + a.h / 2 - (b.y + b.h / 2))
+        expect(between).toBeGreaterThanOrEqual(a.w / 2 + b.w / 2 + gap - 0.02)
+      }
+    }
+    // Set as close as circles allow: across a diagonal two tables' boxes overlap, as kept apart
+    // as boxes they could not, and the ring (and so the hall) would be wider at the same letters.
+    expect(tables.some((a, index) => tables.slice(index + 1).some((b) => overlap(a, b)))).toBe(true)
+  })
+
+  it('spaces the hall in proportion above the letters’ own size: the gaps grow with them', () => {
+    const doc = withArrangement(planDoc(4, 4, (next) => (next.design.paper = { ...next.design.paper, format: 'custom', width: 1500, height: 1500 })), 'sides')
+    const gapAt = (textScale: number): number => {
+      const sheet = layoutSheet({ ...doc, design: { ...doc.design, textScale } }, measure)
+      const tables = sheet.blocks.filter((block) => block.type === 'plantable').sort((a, b) => a.y - b.y || a.x - b.x)
+      // Two tables one above the other in a column beside the dance floor.
+      const [upper, lower] = tables.filter((table) => Math.abs(table.x - tables[0].x) < 0.01)
+      return lower.y - (upper.y + upper.h)
+    }
+    expect(gapAt(1)).toBeCloseTo(doc.design.layout.gapY, 1)
+    expect(gapAt(0.5)).toBeCloseTo(doc.design.layout.gapY, 1)
+    expect(gapAt(3)).toBeCloseTo(doc.design.layout.gapY * 3, 1)
+  })
 })
 
 describe('roundDiameter', () => {
