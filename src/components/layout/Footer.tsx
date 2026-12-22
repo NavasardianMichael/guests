@@ -1,7 +1,7 @@
 import type { FC } from 'react'
 import Link from 'next/link'
 import { getTranslations } from 'next-intl/server'
-import { APP_NAME } from '@constants/app'
+import { APP_NAME, CV_BUILDER_URL } from '@constants/app'
 import { FONTS_SOURCE_URL } from '@constants/fonts'
 import { examplePath, guidePath, ROUTES } from '@constants/routes'
 import { EVENT_EXAMPLES, GUIDES } from '@content/index'
@@ -67,6 +67,15 @@ export const Footer: FC = async () => {
                   rel='noopener noreferrer'
                   className='text-muted underline hover:text-ink'
                 >
+                  {chunks}
+                </a>
+              ),
+            })}
+          </p>
+          <p className='mt-2 text-xs text-muted'>
+            {t.rich('sisterApp', {
+              link: (chunks) => (
+                <a href={CV_BUILDER_URL} target='_blank' rel='noopener' className='text-muted underline hover:text-ink'>
                   {chunks}
                 </a>
               ),

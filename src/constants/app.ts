@@ -13,6 +13,12 @@ export const APP_DESCRIPTION =
   ` նստատեղերի ցուցանակ, հյուրերի ցուցակ կամ անվանաքարտեր՝ ${TEMPLATE_IDS.length} դասական և ստեղծագործական ձևանմուշով,` +
   ` ${FONT_SLUGS.length} հայերեն տառատեսակով, ցանկացած չափի թղթի վրա։`
 
+/**
+ * The sister app (an Armenian CV builder, same owner), linked from the footer. A plain followed
+ * link, no `noreferrer`, so its analytics see where the visit came from.
+ */
+export const CV_BUILDER_URL = 'https://cv-builder.eapps.site/'
+
 /** The public domain, as printed in the free PDF's watermark (which links to it). */
 export const SITE_DOMAIN = 'guests-seating-board.eapps.site'
 /** The watermark's words when the API sends none; twin of the server's (`routes/pdf.ts`). */
