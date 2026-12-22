@@ -82,6 +82,8 @@ answers; articles and partners feed the guides.
 - [ ] Search consoles (§5.1).
 - [ ] Spyur.am listing.
 - [ ] LinkedIn company page, Crunchbase, Dealroom Armenia, StartupBlink: the entity profiles.
+- [ ] Facebook Page, then Instagram (§5.9), with their first post each; the second post 3–4
+      days later.
 - [ ] SaaSHub: submit and verify the same day.
 - [ ] Microlaunch.
 - [ ] Uneed: take a free-line date now, because the queue runs for months.
@@ -216,10 +218,13 @@ answers; articles and partners feed the guides.
    11:00 in summer. Be there to answer comments.
 
 ### 5.9 Entity profiles · GEO
-- **LinkedIn page:** For Business → Create a Company Page → Company.
-  - URL `linkedin.com/company/im-hyurery`, industry Software Development, size 1.
-  - Add the logo, tagline and overview. Post the video from the page; the link goes in the
-    first comment.
+- **LinkedIn page:** step by step, with every field and the first two posts, in
+  `docs/promo/social/LINKEDIN.md`.
+- **Facebook Page and Instagram** (audience more than links: nofollow, but the Armenian
+  customers are there, and Google indexes professional Instagram posts):
+  `docs/promo/social/FACEBOOK.md`, `docs/promo/social/INSTAGRAM.md`. Facebook first; Instagram
+  connects to it. Each profile's address then goes into the Organization `sameAs` in
+  `src/linkedDataSchema/site.ts`.
 - **Crunchbase:** Resources → Create Profile (search first to avoid a duplicate). Fields
   unverified.
 - **Dealroom Armenia** (https://armenia.dealroom.app, state-backed): free account → "add your
@@ -401,5 +406,8 @@ Web app for printed guest lists: seat guests at tables and print a seating chart
 | `social-card-1200x630.png` | hero or cover image |
 | `screenshots-en/01…06.jpg`, `screenshots-hy/…` | galleries (1270×760 at 2×), in the order 03, 04, 02, 01, 05, 06 |
 | `pins/{harsaniq,knunq,korporativ,tsnund}.jpg` | Pinterest, 1000×1500 |
+| `social/facebook-cover-1640x624.png`, `social/linkedin-cover-1128x191.png` (2×) | page covers |
+| `social/slides/01…05.jpg` | 4:5 post carousel (the four kinds + a closing card); `social/linkedin-document.pdf` is the same as a PDF |
+| `social/inchpes-kazmel-hyureri-tsutsak.hy_AM.srt` | the tutorial's captions as SRT, for Facebook and LinkedIn uploads |
 
 Video: https://youtu.be/uWy-naEp6Sk
