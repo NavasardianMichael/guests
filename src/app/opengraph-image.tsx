@@ -12,8 +12,9 @@ export const contentType = 'image/png'
 export default async function OpengraphImage() {
   return new ImageResponse(
     socialCard({
-      // APP_TAGLINE in four balanced lines, as on the Facebook cover.
-      heading: 'Կազմեք հյուրերի ցուցանակ\nև սրահի հատակագիծ՝\nցանկացած չափով\nտպելու համար',
+      // APP_TAGLINE in four balanced lines, its end in the accent colour, as in the hero and on the Facebook cover.
+      heading: 'Կազմեք հյուրերի ցուցանակ\nև սրահի հատակագիծ՝',
+      headingAccent: 'ցանկացած չափով\nտպելու համար',
       headingSize: 42,
       subheading: 'Ներմուծեք և դասավորեք սեղաններով',
       facts: [`${TEMPLATE_IDS.length} ձևանմուշ`, `${FONT_SLUGS.length} հայերեն տառատեսակ`, 'Excel · լուսանկար'],
