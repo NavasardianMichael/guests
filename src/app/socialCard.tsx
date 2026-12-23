@@ -90,6 +90,8 @@ const miniBoard = ({ id, left, top, width, tilt }: Sheet): ReactElement => {
 
 type CardProps = {
   heading: string
+  /** The heading in px; a long one (the home page's) is set smaller. A `\n` in `heading` breaks the line there. */
+  headingSize?: number
   subheading: string
   /** Small facts along the bottom, as pills. */
   facts: string[]
@@ -97,7 +99,7 @@ type CardProps = {
 }
 
 /** The share preview: brand, heading and facts on the left, sheets on the right. */
-export const socialCard = ({ heading, subheading, facts, sheets }: CardProps): ReactElement => (
+export const socialCard = ({ heading, headingSize = 58, subheading, facts, sheets }: CardProps): ReactElement => (
   <div
     style={{
       position: 'relative',
@@ -117,7 +119,7 @@ export const socialCard = ({ heading, subheading, facts, sheets }: CardProps): R
         <span style={{ fontSize: 38, fontWeight: 700 }}>{APP_NAME}</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <span style={{ fontSize: 58, fontWeight: 700, lineHeight: 1.1 }}>{heading}</span>
+        <span style={{ fontSize: headingSize, fontWeight: 700, lineHeight: 1.1, whiteSpace: 'pre-line' }}>{heading}</span>
         <span style={{ fontSize: 30, fontWeight: 500, lineHeight: 1.3, color: INK[500] }}>{subheading}</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>

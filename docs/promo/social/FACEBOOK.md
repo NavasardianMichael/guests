@@ -11,7 +11,7 @@ Links on Facebook are nofollow, so it adds no ranking strength directly.
 
 | File | Used for |
 |---|---|
-| `logo-512.png` | profile picture |
+| `logo-round-1024.png` | profile picture (drawn for the round crop; `logo-512.png` loses its corners) |
 | `social/facebook-cover-1640x624.png` | cover photo |
 | `social/slides/01…05.jpg` | post 1, in that order |
 | `../../public/content/video/inchpes-kazmel-hyureri-tsutsak.mp4` | post 2 (66 s, 1920×1080) |
@@ -57,9 +57,9 @@ Software
 "Wedding Planning Service" puts the Page where couples search. If it is not offered, use
 `Event Planner`.
 
-**Bio** (84 characters; the field holds about 100):
+**Bio** (88 characters; the field holds about 100):
 ```text
-Հյուրերի ցուցակ, նստատեղերի ցուցանակ և անվանաքարտեր՝ տպելու պատրաստ։ Առանց գրանցման։
+Կազմեք հյուրերի ցուցանակ և սրահի հատակագիծ՝ ցանկացած չափով տպելու համար։ Առանց գրանցման։
 ```
 
 4. Click **Create Page**.
@@ -85,8 +85,9 @@ already on the site's contact page).
 
 **Hours**: **No hours available**.
 
-**Profile picture**: `logo-512.png`. **Cover photo**: `social/facebook-cover-1640x624.png`.
-Everything on the cover stays inside the area phones show.
+**Profile picture**: `logo-round-1024.png`. **Cover photo**: `social/facebook-cover-1640x624.png`.
+Everything on the cover stays inside the area phones show and clear of the profile picture
+(bottom centre on desktop, bottom left on phones).
 
 **Connect WhatsApp**: Skip.
 
@@ -120,7 +121,7 @@ some followers looks real to visitors.
 2. Paste the text:
 
 ```text
-Հյուրերի ցուցակ և նստատեղերի ցուցանակ՝ հայերեն, տպելու պատրաստ 🖨️
+Կազմեք հյուրերի ցուցանակ և սրահի հատակագիծ՝ ցանկացած չափով տպելու համար 🖨️
 
 Հարսանիքից, կնունքից կամ տարեդարձից առաջ ամենաերկար գործերից մեկը հյուրերին սեղաններով նստեցնելն է։ «Իմ հյուրերը» կայքում ցուցակը կազմում եք մի քանի րոպեում և տպում պատրաստ ցուցանակը։
 

@@ -360,7 +360,7 @@ Every block fits the limit named; the lengths are counted.
 
 **Tagline (60)**
 ```text
-Guest lists, seating charts and place cards, ready to print
+Seating charts and hall plans, ready to print at any size
 ```
 
 **Pitch without the name (75)**
@@ -403,6 +403,7 @@ Web app for printed guest lists: seat guests at tables and print a seating chart
 | File | Use |
 |---|---|
 | `logo-512.png`, `logo-300.png`, `logo-240.png` | 512: default and BetaList · 300: AlternativeTo (280 or more) · 240: Product Hunt |
+| `logo-round-1024.png` | round avatars (Facebook, Instagram): the mark inside the circle on a full navy square |
 | `social-card-1200x630.png` | hero or cover image |
 | `screenshots-en/01…06.jpg`, `screenshots-hy/…` | galleries (1270×760 at 2×), in the order 03, 04, 02, 01, 05, 06 |
 | `pins/{harsaniq,knunq,korporativ,tsnund}.jpg` | Pinterest, 1000×1500 |

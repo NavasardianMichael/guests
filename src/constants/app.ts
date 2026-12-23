@@ -6,7 +6,7 @@ export const APP_NAME = 'Իմ հյուրերը'
 export const APP_NAME_LATIN = 'Guests'
 
 /** The one-line pitch (Armenian): llms.txt, JSON-LD. Pages take theirs from `Meta.*` in their language. */
-export const APP_TAGLINE = 'Հյուրերի ցուցակ և նստատեղերի ցուցանակ տպելու համար'
+export const APP_TAGLINE = 'Կազմեք հյուրերի ցուցանակ և սրահի հատակագիծ՝ ցանկացած չափով տպելու համար'
 
 export const APP_DESCRIPTION =
   'Կազմեք հյուրերի ցուցակը մի քանի րոպեում՝ ներմուծեք Excel-ից, CSV-ից կամ լուսանկարից, դասավորեք սեղաններով և տպեք' +

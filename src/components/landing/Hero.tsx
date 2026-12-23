@@ -34,7 +34,7 @@ export const Hero: FC = async () => {
             <span className='size-2 rounded-full bg-accent' aria-hidden='true' />
             {t('eyebrow')}
           </span>
-          <h1 className='text-balance mt-6 font-display text-title leading-[1.08] [--title-em:13] [--title-max:2.25rem] font-extrabold tracking-tight text-ink sm:text-5xl lg:text-5xl'>
+          <h1 className='text-balance mt-6 font-display text-title leading-[1.08] [--title-em:13] [--title-max:2.25rem] font-extrabold tracking-tight text-ink sm:text-5xl lg:text-[2.75rem]'>
             {t('heroTitle')} <span className='text-accent'>{t('heroTitleAccent')}</span>
           </h1>
           <p className='mt-5 max-w-xl text-base leading-relaxed text-muted sm:mt-6 sm:text-lg'>{t('heroSubtitle')}</p>

@@ -12,8 +12,10 @@ export const contentType = 'image/png'
 export default async function OpengraphImage() {
   return new ImageResponse(
     socialCard({
-      heading: 'Հյուրերի ցուցակը՝ տպելու պատրաստ',
-      subheading: 'Ներմուծեք, դասավորեք սեղաններով և տպեք նստատեղերի ցուցանակ',
+      // APP_TAGLINE in four balanced lines, as on the Facebook cover.
+      heading: 'Կազմեք հյուրերի ցուցանակ\nև սրահի հատակագիծ՝\nցանկացած չափով\nտպելու համար',
+      headingSize: 42,
+      subheading: 'Ներմուծեք և դասավորեք սեղաններով',
       facts: [`${TEMPLATE_IDS.length} ձևանմուշ`, `${FONT_SLUGS.length} հայերեն տառատեսակ`, 'Excel · լուսանկար'],
       sheets: [
         { id: 'botanical', left: 752, top: 150, width: 224, tilt: -8 },

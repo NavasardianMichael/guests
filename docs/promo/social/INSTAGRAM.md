@@ -15,7 +15,7 @@ connects to it.
 
 | File | Used for |
 |---|---|
-| `logo-512.png` | profile picture |
+| `logo-round-1024.png` | profile picture (drawn for the round crop; `logo-512.png` loses its corners) |
 | `social/slides/01…05.jpg` | post 1, a 5-picture carousel (4:5, Instagram's tallest format) |
 | `../../public/content/video/inchpes-kazmel-hyureri-tsutsak.mp4` | post 2, a Reel |
 | `../../public/content/video/inchpes-kazmel-hyureri-tsutsak.jpg` | post 2 cover |
@@ -59,7 +59,7 @@ Instagram renames menus often. If a name below differs, use the search box in Se
 
 ## 3. Profile (Edit profile)
 
-**Profile picture**: `logo-512.png`.
+**Profile picture**: `logo-round-1024.png`.
 
 **Name** (29 of 30 characters). Instagram search reads this field, so it carries the main
 search phrase next to the brand:
@@ -103,7 +103,7 @@ Websites and social links**.
 2. Paste the caption:
 
 ```text
-Հյուրերի ցուցակ և նստատեղերի ցուցանակ՝ հայերեն, տպելու պատրաստ 🖨️
+Կազմեք հյուրերի ցուցանակ և սրահի հատակագիծ՝ ցանկացած չափով տպելու համար 🖨️
 
 Հարսանիքից, կնունքից կամ տարեդարձից առաջ ամենաերկար գործերից մեկը հյուրերին սեղաններով նստեցնելն է։ «Իմ հյուրերը» կայքում ցուցակը կազմում եք մի քանի րոպեում և տպում պատրաստ ցուցանակը։
 
