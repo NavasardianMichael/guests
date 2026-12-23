@@ -4,6 +4,7 @@ import {
   APP_NAME,
   APP_NAME_LATIN,
   LOCALE,
+  SOCIAL_PROFILES,
   SUPPORT_EMAIL,
   SUPPORT_PHONE_TEL,
   SUPPORT_POSTAL_ADDRESS,
@@ -50,6 +51,7 @@ export const organizationSchema = (): WithContext<Organization> => ({
     areaServed: 'AM',
   },
   areaServed: { '@type': 'Country', name: 'Armenia' },
+  sameAs: SOCIAL_PROFILES.map((profile) => profile.url),
 })
 
 export const websiteSchema = (): WithContext<WebSite> => ({

@@ -19,6 +19,13 @@ export const APP_DESCRIPTION =
  */
 export const CV_BUILDER_URL = 'https://cv-builder.eapps.site/'
 
+/**
+ * The app's own profiles elsewhere: the Organization's `sameAs` (which tells search and answer
+ * engines they belong to this site) and the footer's icons. Add Instagram, LinkedIn and the
+ * YouTube channel here once they exist (docs/promo/social/).
+ */
+export const SOCIAL_PROFILES = [{ network: 'Facebook', url: 'https://www.facebook.com/imhyurery' }] as const
+
 /** The public domain, as printed in the free PDF's watermark (which links to it). */
 export const SITE_DOMAIN = 'guests-seating-board.eapps.site'
 /** The watermark's words when the API sends none; twin of the server's (`routes/pdf.ts`). */

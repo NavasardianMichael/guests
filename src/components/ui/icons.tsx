@@ -15,6 +15,7 @@ export {
   DragOutlined,
   EditOutlined,
   EnvironmentOutlined,
+  FacebookFilled,
   FileOutlined,
   FilePdfOutlined,
   FontSizeOutlined,

@@ -13,10 +13,9 @@ Links on Facebook are nofollow, so it adds no ranking strength directly.
 |---|---|
 | `logo-round-1024.png` | profile picture (drawn for the round crop; `logo-512.png` loses its corners) |
 | `social/facebook-cover-1640x624.png` | cover photo |
-| `social/slides/01…05.jpg` | post 1, in that order |
-| `../../public/content/video/inchpes-kazmel-hyureri-tsutsak.mp4` | post 2 (66 s, 1920×1080) |
-| `../../public/content/video/inchpes-kazmel-hyureri-tsutsak.jpg` | post 2 thumbnail |
-| `social/inchpes-kazmel-hyureri-tsutsak.hy_AM.srt` | post 2 captions |
+| `social/slides/01…05.jpg` | post 1, in the order `04`, `05`, `03`, `01`, `02` |
+| https://youtu.be/uWy-naEp6Sk | post 2: the seating board video |
+| https://youtu.be/nS5aD1HTubM | post 3: the hall plan video |
 
 **Rules that matter for SEO/GEO:**
 - Use the same name, link and description as the site and the other profiles. Answer engines
@@ -111,27 +110,34 @@ some followers looks real to visitors.
    **Linked accounts** → **Instagram** → **Connect account**.
 5. **Send Claude the Page's address.** It goes into the site's `sameAs` data (which tells
    Google and the AI models that the Page belongs to the site), and its icon goes in the
-   footer.
+   footer. **Done:** https://www.facebook.com/imhyurery is in `SOCIAL_PROFILES`
+   (`src/constants/app.ts`).
 
 ## 4. Post 1: what it prints (5 pictures)
 
 **When:** first, the day the Page is ready. Evening (19:00–21:00 Yerevan) is a good default.
 
-1. On the Page, click **Photo/video** and add `social/slides/01…05.jpg` in order.
+1. On the Page, click **Photo/video** and add the pictures from `social/slides/` in this
+   order: `04`, `05`, `03`, `01`, `02`. The first one is the picture people see before they open the post.
 2. Paste the text:
 
 ```text
 Կազմեք հյուրերի ցուցանակ և սրահի հատակագիծ՝ ցանկացած չափով տպելու համար 🖨️
 
-Հարսանիքից, կնունքից կամ տարեդարձից առաջ ամենաերկար գործերից մեկը հյուրերին սեղաններով նստեցնելն է։ «Իմ հյուրերը» կայքում ցուցակը կազմում եք մի քանի րոպեում և տպում պատրաստ ցուցանակը։
+Հարսանիքից, կնունքից կամ տարեդարձից կազմակերպման ժամանակ ամենաերկար գործերից մեկը հյուրերին սեղաններին ճիշտ նստեցնելն է։ «Իմ հյուրերը» կայքում ցուցակը կազմում եք մի քանի րոպեում և տպում պատրաստ ցուցանակը։
 
 Ինչ կարելի է տպել՝
-▫️ նստատեղերի ցուցանակ՝ հյուրերը իրենց սեղանների տակ, մուտքի մոտ դնելու համար
+▫️ նստատեղերի ցուցանակ՝ հյուրերը իրենց սեղաններին, մուտքի մոտ դնելու համար
 ▫️ սրահի հատակագիծ՝ կլոր և երկար սեղաններով, բեմով և պարահրապարակով
 ▫️ հյուրերի ցուցակ՝ սյունակներով, գրանցման սեղանի համար
 ▫️ անվանաքարտեր՝ յուրաքանչյուր հյուրի անունով և սեղանի համարով
 
-Հյուրերին կարող եք գրել, տեղադրել պատճենած ցուցակից կամ ներմուծել Excel-ից։ 46 ձևանմուշ, 40 հայերեն տառատեսակ, ցանկացած չափի թուղթ՝ A5-ից մինչև A2։ Պատրաստը ներբեռնում եք PDF ֆորմատով և տպում տանը կամ տպարանում։
+Հյուրերին ավելացնում եք՝
+▫️ գրելով կամ պատճենած ցուցակը տեղադրելով
+▫️ Excel-ից կամ CSV-ից
+▫️ թղթի վրա գրված ցուցակի լուսանկարից՝ արհեստական բանականությունը կկարդա անունները և սեղանները
+
+46 ձևանմուշ, 40 հայերեն տառատեսակ, ցանկացած չափի թուղթ՝ A5-ից մինչև A2, կամ Ձեր նախընտրած չափումներով։ Պատրաստը ներբեռնում եք PDF ֆորմատով և տպում տանը կամ տպարանում։
 
 Առանց գրանցման․ «Դասական» ձևանմուշով՝ անվճար։
 
@@ -145,11 +151,11 @@ some followers looks real to visitors.
 
 | Picture | Alt text |
 |---|---|
-| 01 | `Նստատեղերի ցուցանակի օրինակ՝ հարսանիքի հյուրերը իրենց սեղանների տակ` |
-| 02 | `Սրահի հատակագծի օրինակ՝ կլոր սեղաններ հյուրերի անուններով, բեմ, պարահրապարակ և մուտք` |
-| 03 | `Հյուրերի ցուցակի օրինակ՝ կորպորատիվ ամանորյա երեկույթի համար` |
 | 04 | `Անվանաքարտերի օրինակ՝ հյուրի անունը և սեղանի համարը` |
 | 05 | `Իմ հյուրերը՝ հյուրերի ցուցակը տպելու պատրաստ, առանց գրանցման` |
+| 03 | `Հյուրերի ցուցակի օրինակ՝ կորպորատիվ ամանորյա երեկույթի համար` |
+| 01 | `Նստատեղերի ցուցանակի օրինակ՝ հարսանիքի հյուրերը իրենց սեղանների տակ` |
+| 02 | `Սրահի հատակագծի օրինակ՝ կլոր սեղաններ հյուրերի անուններով, բեմ, պարահրապարակ և մուտք` |
 
 4. Click **Post**. Then on the post, **⋯** → **Pin to top of Page**.
 5. Answer every comment, especially in the first hour.
@@ -166,44 +172,78 @@ yourself, one group a day, with this note above the shared post:
 
 Do not paste the same post into many groups in one day. Facebook flags that as spam.
 
-## 5. Post 2: the 1-minute video tutorial
+## 5. Posts 2 and 3: the two video tutorials
+
+**YouTube link, not an uploaded file.** For SEO/GEO the YouTube link gives more:
+- Google shows YouTube videos in its video results and under "Videos" for a search, and
+  answer engines (Google's AI answers, Gemini, Perplexity, ChatGPT) cite YouTube pages. Every
+  view, like and comment the post sends there helps the video, and the video links to the site.
+- A video uploaded to Facebook stays inside Facebook. Google barely indexes it, and most
+  answer engines cannot read Facebook at all.
+- Facebook shows a link post to fewer people than an uploaded video, but the YouTube video
+  still plays inside the post, so people watch it without leaving Facebook.
+
+Each post also links to the guide that answers the same question: that is the page meant
+to rank for the search, so it should get the visits.
+
+### Post 2: the seating board (video 1)
 
 **When:** 3–4 days after post 1.
 
-1. **Photo/video** → `inchpes-kazmel-hyureri-tsutsak.mp4`. Upload the file itself, not the
-   YouTube link: Facebook shows uploaded videos to more people than links to other sites.
+1. **Create post**, paste the text below and wait until the YouTube preview appears under it.
+   It takes the first link, so the YouTube link stays first.
 2. Paste the text:
 
 ```text
-Ինչպես կազմել հյուրերի ցուցակ և նստատեղերի ցուցանակ՝ 1 րոպեանոց տեսադաս 🎬
+Նստատեղերի ցուցանակ՝ 1 րոպեում 🎬
+
+Ինչպես կազմել հարսանիքի նստատեղերի ցուցանակը՝ հյուրերը իրենց սեղանների տակ, և տպել այն մուտքի մոտ դնելու համար։ Տեսադասը՝
+https://youtu.be/uWy-naEp6Sk
 
 1. Ընտրեք ձևանմուշը և թերթի ձևը՝ ուղղանկյուն, կամար, օվալ, ալիքավոր և այլն
-2. Ընտրեք՝ ինչ տպել․ նստատեղերի ցուցանակ, հյուրերի ցուցակ, անվանաքարտեր կամ սրահի հատակագիծ
-3. Ավելացրեք հյուրերին և նստեցրեք սեղաններին
+2. Ընտրեք «Նստատեղերի ցուցանակ»
+3. Ավելացրեք հյուրերին և նստեցրեք սեղաններին՝ քաշելով
 4. Դասավորեք սեղանները և փոխեք տեքստերը
 5. Ընտրեք թղթի չափը, սեղմեք «Տեղավորել էջում» և ներբեռնեք PDF
 
-Քայլ առ քայլ ուղեցույցը՝
-https://guests-seating-board.eapps.site/guides/inchpes-kazmel-hyureri-tsutsak
+Ինչ գրել ցուցանակին, ինչ չափով տպել և որտեղ դնել այն՝
+https://guests-seating-board.eapps.site/guides/nstategheri-tsutsanak
 
 Առանց գրանցման․ «Դասական» ձևանմուշով՝ անվճար։
 
-#հյուրերիցուցակ #հարսանիք #նստատեղերիցուցանակ
+#նստատեղերիցուցանակ #հարսանիք #հյուրերիցուցակ
 ```
 
-The link goes to the guide, not the home page. Links to the page that answers the question
-help that page rank.
+3. **Post**.
 
-3. Before posting, in the video's settings:
-   - **Title**:
-     ```text
-     Ինչպես կազմել հյուրերի ցուցակ և նստատեղերի ցուցանակ
-     ```
-   - **Thumbnail** → upload `inchpes-kazmel-hyureri-tsutsak.jpg`.
-   - **Captions** → **Upload SRT file** → `social/inchpes-kazmel-hyureri-tsutsak.hy_AM.srt`
-     (the `hy_AM` in the name tells Facebook it is Armenian). If Armenian is not in the list,
-     skip captions: the video's text is already on screen.
-4. **Post**.
+### Post 3: the hall plan (video 2)
+
+**When:** 3–4 days after post 2.
+
+1. As post 2: **Create post**, paste the text, wait for the YouTube preview.
+2. Paste the text:
+
+```text
+Սրահի հատակագիծ՝ մի քանի րոպեում 🎬
+
+Ինչպես դասավորել սեղանները և հյուրերին սրահում և տպել հատակագիծը ռեստորանի համար՝ ցանկացած չափի թղթի վրա։ Տեսադասը՝
+https://youtu.be/nS5aD1HTubM
+
+1. Ավելացրեք կլոր և երկար սեղաններ, բեմ, պարահրապարակ և մուտք
+2. Ընտրեք պատրաստի դասավորություն՝ պայտաձև, երկար սեղաններ, պարահրապարակի շուրջ և այլն
+3. Տեղաշարժեք սեղանները ձեռքով, փոխեք դրանց ձևը, չափը և աթոռների թիվը
+4. Նստեցրեք հյուրերին՝ ցուցակում կամ աղյուսակով
+5. Ընտրեք թղթի չափը՝ A5-ից մինչև 3 մետր, սեղմեք «Տեղավորել էջում» և ներբեռնեք PDF
+
+Քայլ առ քայլ ուղեցույցը՝
+https://guests-seating-board.eapps.site/guides/srahi-hatakagits
+
+Առանց գրանցման․ «Դասական» ձևանմուշով՝ անվճար։
+
+#սրահիհատակագիծ #հարսանիք #սեղաններ
+```
+
+3. **Post**.
 
 ## 6. Afterwards
 

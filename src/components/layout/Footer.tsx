@@ -1,15 +1,18 @@
 import type { FC } from 'react'
 import Link from 'next/link'
 import { getTranslations } from 'next-intl/server'
-import { APP_NAME, CV_BUILDER_URL } from '@constants/app'
+import { APP_NAME, CV_BUILDER_URL, SOCIAL_PROFILES } from '@constants/app'
 import { FONTS_SOURCE_URL } from '@constants/fonts'
 import { examplePath, guidePath, ROUTES } from '@constants/routes'
 import { EVENT_EXAMPLES, GUIDES } from '@content/index'
 import { GA_ID } from '@helpers/analytics'
 import { ConsentSettingsLink } from '@components/analytics/ConsentSettingsLink'
+import { FacebookFilled } from '@components/ui/icons'
 import { BrandLogo } from './BrandLogo'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { PreferredSourceBadge } from './PreferredSourceBadge'
+
+const SOCIAL_ICONS = { Facebook: FacebookFilled } as const
 
 export const Footer: FC = async () => {
   const t = await getTranslations('Footer')
@@ -81,6 +84,27 @@ export const Footer: FC = async () => {
               ),
             })}
           </p>
+          {/* `rel=me`: the profile and the site name each other, as the `sameAs` data says. */}
+          <ul className='m-0 mt-4 flex list-none gap-3 p-0'>
+            {SOCIAL_PROFILES.map(({ network, url }) => {
+              const Icon = SOCIAL_ICONS[network]
+              const label = t('socialProfile', { network })
+              return (
+                <li key={url}>
+                  <a
+                    href={url}
+                    target='_blank'
+                    rel='me noopener noreferrer'
+                    aria-label={label}
+                    title={label}
+                    className='inline-flex text-xl text-muted hover:text-ink'
+                  >
+                    <Icon />
+                  </a>
+                </li>
+              )
+            })}
+          </ul>
           <div className='mt-5'>
             <PreferredSourceBadge />
           </div>
