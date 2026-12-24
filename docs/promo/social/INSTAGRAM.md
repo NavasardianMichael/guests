@@ -96,7 +96,8 @@ search phrase next to the brand:
 
 **Send Claude the profile's address** (`instagram.com/imhyurery`): it goes into the site's
 `sameAs` data and its icon into the footer. On Facebook, add it under the Page's **About →
-Websites and social links**.
+Websites and social links**. **Done:** https://www.instagram.com/imhyurery is in
+`SOCIAL_PROFILES` (`src/constants/app.ts`).
 
 ## 5. Post 1: what it prints (carousel)
 
@@ -127,6 +128,7 @@ Websites and social links**.
 Առանց գրանցման․ «Դասական» ձևանմուշով՝ անվճար։
 
 🔗 Հղումը՝ պրոֆիլում
+🌐 guests-seating-board.eapps.site
 
 #հյուրերիցուցակ #հարսանիք #armenianwedding #harsanik #seatingchart
 ```
@@ -178,6 +180,7 @@ the editor.
 Առանց գրանցման․ «Դասական» ձևանմուշով՝ անվճար։
 
 🔗 Ինչ գրել ցուցանակին և ինչ չափով տպել՝ պրոֆիլի հղումներում
+🌐 guests-seating-board.eapps.site
 
 #նստատեղերիցուցանակ #հարսանիք #հյուրերիցուցակ #armenianwedding #seatingchart
 ```
@@ -208,6 +211,7 @@ the editor.
 Առանց գրանցման․ «Դասական» ձևանմուշով՝ անվճար։
 
 🔗 Քայլ առ քայլ ուղեցույցը՝ պրոֆիլի հղումներում
+🌐 guests-seating-board.eapps.site
 
 #սրահիհատակագիծ #հարսանիք #սեղաններ #armenianwedding #weddingplanning
 ```

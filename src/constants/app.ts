@@ -21,10 +21,13 @@ export const CV_BUILDER_URL = 'https://cv-builder.eapps.site/'
 
 /**
  * The app's own profiles elsewhere: the Organization's `sameAs` (which tells search and answer
- * engines they belong to this site) and the footer's icons. Add Instagram, LinkedIn and the
- * YouTube channel here once they exist (docs/promo/social/).
+ * engines they belong to this site) and the footer's icons. Add LinkedIn and the YouTube
+ * channel here once their addresses are known (docs/promo/social/), with an icon in the footer.
  */
-export const SOCIAL_PROFILES = [{ network: 'Facebook', url: 'https://www.facebook.com/imhyurery' }] as const
+export const SOCIAL_PROFILES = [
+  { network: 'Facebook', url: 'https://www.facebook.com/imhyurery' },
+  { network: 'Instagram', url: 'https://www.instagram.com/imhyurery' },
+] as const
 
 /** The public domain, as printed in the free PDF's watermark (which links to it). */
 export const SITE_DOMAIN = 'guests-seating-board.eapps.site'

@@ -19,6 +19,7 @@ export {
   FileOutlined,
   FilePdfOutlined,
   FontSizeOutlined,
+  InstagramFilled,
   LockOutlined,
   MailOutlined,
   PhoneOutlined,

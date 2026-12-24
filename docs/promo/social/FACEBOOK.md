@@ -110,7 +110,7 @@ some followers looks real to visitors.
    **Linked accounts** → **Instagram** → **Connect account**.
 5. **Send Claude the Page's address.** It goes into the site's `sameAs` data (which tells
    Google and the AI models that the Page belongs to the site), and its icon goes in the
-   footer. **Done:** https://www.facebook.com/imhyurery is in `SOCIAL_PROFILES`
+   footer. **Done:** https://www.facebook.com/imhyurery and https://www.instagram.com/imhyurery are in `SOCIAL_PROFILES`
    (`src/constants/app.ts`).
 
 ## 4. Post 1: what it prints (5 pictures)

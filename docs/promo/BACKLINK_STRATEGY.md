@@ -335,7 +335,9 @@ and it sends customers who are ready to print.
 
 | Date | Channel | Listing / page URL | Links to | rel | Note |
 |---|---|---|---|---|---|
-| | | | | | |
+| 2026-12-23 | Facebook Page | https://www.facebook.com/imhyurery | `/` | nofollow | post 1 (5 pictures); in `sameAs` and the footer |
+| 2026-12-24 | Instagram | https://www.instagram.com/imhyurery | `/` (profile links) | nofollow | account made, in `sameAs` and the footer; post 1 (carousel) not posted yet |
+| 2026-12-23 | LinkedIn Page | | `/` | nofollow | posts 1 and 2 |
 
 ---
 

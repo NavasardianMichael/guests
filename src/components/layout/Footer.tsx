@@ -7,12 +7,12 @@ import { examplePath, guidePath, ROUTES } from '@constants/routes'
 import { EVENT_EXAMPLES, GUIDES } from '@content/index'
 import { GA_ID } from '@helpers/analytics'
 import { ConsentSettingsLink } from '@components/analytics/ConsentSettingsLink'
-import { FacebookFilled } from '@components/ui/icons'
+import { FacebookFilled, InstagramFilled } from '@components/ui/icons'
 import { BrandLogo } from './BrandLogo'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { PreferredSourceBadge } from './PreferredSourceBadge'
 
-const SOCIAL_ICONS = { Facebook: FacebookFilled } as const
+const SOCIAL_ICONS = { Facebook: FacebookFilled, Instagram: InstagramFilled } as const
 
 export const Footer: FC = async () => {
   const t = await getTranslations('Footer')
